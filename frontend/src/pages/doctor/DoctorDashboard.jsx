@@ -7,6 +7,7 @@ import {
   StatCard,
   EmptyState,
   DonutChart,
+  TrendLineChart,
   PageSkeleton
 } from '../../components/common/UiPrimitives';
 import {
@@ -19,13 +20,16 @@ import {
   Wallet,
   Settings,
   Stethoscope,
-  Pill
+  Pill,
+  HeartHandshake,
+  ArrowRight
 } from 'lucide-react';
 
 export default function DoctorDashboard() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [availability, setAvailability] = useState(null);
+  const [tourismRequests, setTourismRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedAppt, setSelectedAppt] = useState(null);
@@ -37,12 +41,14 @@ export default function DoctorDashboard() {
   useEffect(() => {
     async function loadData() {
       try {
-        const [res, avail] = await Promise.all([
+        const [res, avail, tourism] = await Promise.all([
           api.getDoctorDashboard(),
-          api.getDoctorAvailability().catch(() => null)
+          api.getDoctorAvailability().catch(() => null),
+          api.getDoctorTourism().catch(() => [])
         ]);
         setData(res);
         setAvailability(avail);
+        setTourismRequests(Array.isArray(tourism) ? tourism : []);
       } catch (err) {
         setError(err.message || 'Failed to load doctor dashboard');
       } finally {
@@ -104,6 +110,20 @@ export default function DoctorDashboard() {
     { label: 'Cancelled', value: recentAppointments.filter(a => a.status === 'CANCELLED').length, color: '#EF4444' }
   ];
 
+  // Build chronological consultation count trend from real appointments
+  const countsByDate = recentAppointments.reduce((acc, a) => {
+    if (!a.appointmentDate) return acc;
+    acc[a.appointmentDate] = (acc[a.appointmentDate] || 0) + 1;
+    return acc;
+  }, {});
+  const consultationTrendData = Object.entries(countsByDate)
+    .sort(([d1], [d2]) => d1.localeCompare(d2))
+    .slice(-6)
+    .map(([dateStr, count]) => ({ label: dateStr.slice(5), value: count }));
+
+  const videoTodayCount = todaySchedule.filter(a => a.consultationType === 'VIDEO').length;
+  const pendingTourism = tourismRequests.filter(t => ['PENDING', 'HOSPITAL_ACCEPTED', 'UNDER_REVIEW'].includes(t.status)).length;
+
   const activeDays = availability ? [
     availability.mondayEnabled && 'Mon',
     availability.tuesdayEnabled && 'Tue',
@@ -136,6 +156,32 @@ export default function DoctorDashboard() {
 
       {error && <div className="hs-alert hs-alert-error">{error}</div>}
       {noteSuccess && <div className="hs-alert hs-alert-success">{noteSuccess}</div>}
+
+      {/* Clinical Workspace Hero */}
+      <div className="hero-gradient" style={{ marginBottom: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.25rem', position: 'relative', zIndex: 1 }}>
+          <div style={{ maxWidth: '600px' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', background: 'rgba(255,255,255,0.14)', padding: '0.28rem 0.7rem', borderRadius: 'var(--radius-full)', fontSize: '0.75rem', fontWeight: 600, marginBottom: '0.65rem' }}>
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#34D399' }} />
+              {todaySchedule.length} Today ({videoTodayCount} Video Telehealth) • {pendingTourism} Tourism Reviews Pending
+            </div>
+            <h2 style={{ fontSize: '1.35rem', fontWeight: 700, marginBottom: '0.3rem' }}>
+              Clinical Day Overview & Patient Queue
+            </h2>
+            <p style={{ opacity: 0.9, fontSize: '0.88rem' }}>
+              Launch telehealth sessions, chart authorized patient visits, issue e-prescriptions, or manage weekly consultation hours.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+            <Link to="/doctor/today-schedule" className="btn btn-secondary" style={{ background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.28)' }}>
+              Today's Schedule
+            </Link>
+            <Link to="/doctor/clinical-records" className="btn" style={{ background: '#FFFFFF', color: 'var(--primary-800)' }}>
+              Reports & Prescriptions <ArrowRight size={15} />
+            </Link>
+          </div>
+        </div>
+      </div>
 
       {/* KPI Metrics */}
       <div className="grid-cols-4" style={{ marginBottom: '1.5rem' }}>
@@ -448,6 +494,29 @@ export default function DoctorDashboard() {
           <div className="card">
             <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '1rem' }}>Consultation Distribution</h3>
             <DonutChart segments={statusSegments} centerLabel="Consults" size={132} />
+          </div>
+
+          {/* Consultation Activity Trend */}
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Consultation Activity Trend</h3>
+              <span className="badge badge-neutral tabular-nums">{recentAppointments.length} Recent</span>
+            </div>
+            <TrendLineChart data={consultationTrendData} height={135} color="#2563EB" emptyText="No consultation dates recorded yet" />
+          </div>
+
+          {/* Medical Tourism Inquiries */}
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
+              <h3 style={{ fontSize: '1.02rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <HeartHandshake size={17} color="var(--color-primary)" />
+                <span>Medical Tourism Inquiries</span>
+              </h3>
+              <Link to="/medical-tourism" className="btn btn-ghost btn-sm">Review</Link>
+            </div>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              <strong>{tourismRequests.length}</strong> assigned/addressed international cases ({pendingTourism} requiring your decision).
+            </p>
           </div>
 
           {/* Availability Summary */}

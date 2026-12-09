@@ -100,6 +100,9 @@ export default function AdminDashboard({ initialTab = 'overview' }) {
     { label: 'Tourism', value: stats?.totalTourismInquiries || 0, color: '#6366F1' }
   ];
 
+  const pendingHospitalsCount = hospitals.filter(h => (h.verificationStatus || 'PENDING') === 'PENDING').length;
+  const pendingDoctorsCount = doctors.filter(d => (d.verificationStatus || 'PENDING') === 'PENDING').length;
+
   return (
     <div className="page-wrapper">
       <PageHeader
@@ -122,6 +125,29 @@ export default function AdminDashboard({ initialTab = 'overview' }) {
 
       {error && <div className="hs-alert hs-alert-error">{error}</div>}
       {actionMsg && <div className="hs-alert hs-alert-success">{actionMsg}</div>}
+
+      {/* Enterprise Governance Overview Banner */}
+      <div className="hero-gradient" style={{ marginBottom: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.25rem', position: 'relative', zIndex: 1 }}>
+          <div style={{ maxWidth: '620px' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', background: 'rgba(255,255,255,0.14)', padding: '0.28rem 0.7rem', borderRadius: 'var(--radius-full)', fontSize: '0.75rem', fontWeight: 600, marginBottom: '0.65rem' }}>
+              <ShieldCheck size={13} />
+              {(pendingHospitalsCount + pendingDoctorsCount)} Pending Credential Reviews
+            </div>
+            <h2 style={{ fontSize: '1.35rem', fontWeight: 700, marginBottom: '0.3rem' }}>
+              Ecosystem Governance & Network Health
+            </h2>
+            <p style={{ opacity: 0.9, fontSize: '0.88rem' }}>
+              Overseeing {stats?.totalUsers || 0} accounts across {stats?.totalHospitals || 0} hospitals, {stats?.totalDoctors || 0} physicians, and {stats?.totalBeds || 0} registered beds.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+            <button type="button" onClick={() => setActiveTab('verifications')} className="btn" style={{ background: '#FFFFFF', color: 'var(--primary-800)' }}>
+              <ShieldCheck size={15} /> Review Verifications
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* Tabs */}
       <div className="hs-tabs">

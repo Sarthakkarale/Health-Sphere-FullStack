@@ -242,8 +242,11 @@ export default function Navbar({ onOpenMobileMenu }) {
                 }}>
                   {initials}
                 </div>
-                <span className="hs-public-nav" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="hs-public-nav" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', maxWidth: '130px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {user.name || user.email}
+                </span>
+                <span className="badge badge-primary hs-public-nav" style={{ fontSize: '0.66rem', padding: '0.15rem 0.45rem' }}>
+                  {roleLabel}
                 </span>
                 <ChevronDown size={14} style={{ color: 'var(--text-muted)' }} />
               </button>

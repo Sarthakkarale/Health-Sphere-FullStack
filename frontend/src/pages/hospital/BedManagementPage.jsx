@@ -130,6 +130,24 @@ export default function BedManagementPage() {
       {error && <div className="hs-alert hs-alert-error">{error}</div>}
       {success && <div className="hs-alert hs-alert-success">{success}</div>}
 
+      {/* Visual Occupancy Distribution Bar (real DB counts) */}
+      {!loading && beds.length > 0 && (
+        <div className="card" style={{ marginBottom: '1.25rem', padding: '1rem 1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.6rem' }}>
+            <strong style={{ fontSize: '0.92rem' }}>Live Bed Capacity Allocation</strong>
+            <span className="tabular-nums" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+              {Math.round((occupiedCount / beds.length) * 100)}% Occupied • {availableCount} Available of {beds.length} Total
+            </span>
+          </div>
+          <div style={{ display: 'flex', height: '10px', borderRadius: 'var(--radius-full)', overflow: 'hidden', background: 'var(--bg-muted)' }}>
+            {availableCount > 0 && <div style={{ width: `${(availableCount / beds.length) * 100}%`, background: 'var(--color-success)' }} title={`Available: ${availableCount}`} />}
+            {occupiedCount > 0 && <div style={{ width: `${(occupiedCount / beds.length) * 100}%`, background: 'var(--color-danger)' }} title={`Occupied: ${occupiedCount}`} />}
+            {reservedCount > 0 && <div style={{ width: `${(reservedCount / beds.length) * 100}%`, background: 'var(--color-primary)' }} title={`Reserved: ${reservedCount}`} />}
+            {maintenanceCount > 0 && <div style={{ width: `${(maintenanceCount / beds.length) * 100}%`, background: 'var(--color-warning)' }} title={`Maintenance: ${maintenanceCount}`} />}
+          </div>
+        </div>
+      )}
+
       {/* Filter Pills + Search */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
         <div className="hs-pill-group">

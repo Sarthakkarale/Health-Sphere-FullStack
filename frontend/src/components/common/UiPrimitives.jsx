@@ -102,7 +102,7 @@ export function EmptyState({ icon: Icon, title, description, action }) {
 /**
  * Accessible Reusable Modal Dialog
  */
-export function Modal({ open, onClose, title, subtitle, children, maxWidth = '520px' }) {
+export function Modal({ open, onClose, title, subtitle, children, footer, maxWidth = '520px' }) {
   useEffect(() => {
     if (!open) return;
     const handleEsc = (e) => {
@@ -132,6 +132,7 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = '52
           </button>
         </div>
         <div className="hs-modal-body">{children}</div>
+        {footer && <div className="hs-modal-footer">{footer}</div>}
       </div>
     </div>
   );
@@ -302,6 +303,62 @@ export function DonutChart({ segments = [], centerLabel = 'Total', size = 140 })
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Lightweight SVG Area/Line Trend Chart (takes [{ label, value }])
+ */
+export function TrendLineChart({ data = [], height = 150, color = '#2563EB', emptyText = 'No trend data available yet' }) {
+  if (!data || data.length === 0) {
+    return (
+      <div style={{ height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+        {emptyText}
+      </div>
+    );
+  }
+
+  const width = 420;
+  const padX = 20;
+  const padY = 18;
+  const plotW = width - padX * 2;
+  const plotH = height - padY * 2;
+  const maxVal = Math.max(1, ...data.map((d) => Number(d.value) || 0));
+
+  const points = data.map((d, idx) => {
+    const x = data.length === 1 ? padX + plotW / 2 : padX + (idx / (data.length - 1)) * plotW;
+    const y = padY + plotH - ((Number(d.value) || 0) / maxVal) * plotH;
+    return { x, y, ...d };
+  });
+
+  const linePath = points.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padY + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padY + plotH).toFixed(1)} Z`;
+
+  return (
+    <div style={{ width: '100%' }}>
+      <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height: `${height}px`, display: 'block' }}>
+        <defs>
+          <linearGradient id="hsTrendFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.22" />
+            <stop offset="100%" stopColor={color} stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+        <line x1={padX} y1={padY + plotH} x2={width - padX} y2={padY + plotH} stroke="var(--border-color)" strokeWidth="1" />
+        <path d={areaPath} fill="url(#hsTrendFill)" />
+        <path d={linePath} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        {points.map((p, idx) => (
+          <g key={idx}>
+            <circle cx={p.x} cy={p.y} r="4" fill="#FFFFFF" stroke={color} strokeWidth="2.2" />
+            <title>{`${p.label}: ${p.value}`}</title>
+          </g>
+        ))}
+      </svg>
+      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.25rem 0.5rem 0', fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+        {data.map((d, idx) => (
+          <span key={idx} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</span>
+        ))}
       </div>
     </div>
   );

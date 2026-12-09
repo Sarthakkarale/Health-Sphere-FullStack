@@ -45,6 +45,9 @@ export default function HospitalDashboard() {
   const occupiedBeds = data?.occupiedBeds || 0;
   const beds = data?.beds || [];
   const maintenanceBeds = beds.filter(b => b.status === 'MAINTENANCE').length;
+  const reservedBeds = beds.filter(b => b.status === 'RESERVED').length;
+  const emergencyReadyDepts = departments.filter(d => d.is24x7).length;
+  const icuAvailableBeds = beds.filter(b => b.status === 'AVAILABLE' && (b.bedType || '').toUpperCase().includes('ICU')).length;
   const occupancyRate = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
   const appointments = data?.recentAppointments || [];
   const departments = data?.departments || [];
@@ -53,6 +56,7 @@ export default function HospitalDashboard() {
   const bedSegments = [
     { label: 'Available', value: availableBeds, color: '#10B981' },
     { label: 'Occupied', value: occupiedBeds, color: '#2563EB' },
+    { label: 'Reserved', value: reservedBeds, color: '#6366F1' },
     { label: 'Maintenance', value: maintenanceBeds, color: '#F59E0B' }
   ];
 
@@ -85,6 +89,32 @@ export default function HospitalDashboard() {
 
       {error && <div className="hs-alert hs-alert-error">{error}</div>}
 
+      {/* Hospital Operations Hero */}
+      <div className="hero-gradient" style={{ marginBottom: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.25rem', position: 'relative', zIndex: 1 }}>
+          <div style={{ maxWidth: '620px' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', background: 'rgba(255,255,255,0.14)', padding: '0.28rem 0.7rem', borderRadius: 'var(--radius-full)', fontSize: '0.75rem', fontWeight: 600, marginBottom: '0.65rem' }}>
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#34D399' }} />
+              {emergencyReadyDepts} 24/7 Emergency Departments • {icuAvailableBeds} Vacant ICU Beds
+            </div>
+            <h2 style={{ fontSize: '1.35rem', fontWeight: 700, marginBottom: '0.3rem' }}>
+              Live Ward Capacity & Clinical Operations
+            </h2>
+            <p style={{ opacity: 0.9, fontSize: '0.88rem' }}>
+              {availableBeds} of {totalBeds} beds open for immediate admission • {data?.pendingTourismCount || 0} medical tourism requests awaiting review
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+            <Link to="/medical-tourism" className="btn btn-secondary" style={{ background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.28)' }}>
+              <Plane size={15} /> Tourism Inquiries ({data?.pendingTourismCount || 0})
+            </Link>
+            <Link to="/hospital/doctors" className="btn" style={{ background: '#FFFFFF', color: 'var(--primary-800)' }}>
+              <Users size={15} /> Manage Doctors
+            </Link>
+          </div>
+        </div>
+      </div>
+
       {/* KPI Metrics */}
       <div className="grid-cols-4" style={{ marginBottom: '1.5rem' }}>
         <StatCard
@@ -108,8 +138,14 @@ export default function HospitalDashboard() {
           icon={Activity}
           tone={occupancyRate > 85 ? 'danger' : 'warning'}
           footer={
-            <div style={{ width: '100%', height: '6px', background: 'var(--bg-muted)', borderRadius: 'var(--radius-full)', overflow: 'hidden' }}>
-              <div style={{ width: `${occupancyRate}%`, height: '100%', background: occupancyRate > 85 ? 'var(--color-danger)' : 'var(--color-primary)', transition: 'width 300ms ease' }} />
+            <div className="hs-progress-track">
+              <div
+                className="hs-progress-fill"
+                style={{
+                  width: `${occupancyRate}%`,
+                  background: occupancyRate > 85 ? 'var(--color-danger)' : 'var(--color-primary)'
+                }}
+              />
             </div>
           }
         />

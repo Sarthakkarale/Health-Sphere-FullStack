@@ -21,6 +21,9 @@ import {
   Plus,
   ShieldAlert,
   FileHeart,
+  Scale,
+  Plane,
+  ClipboardList,
   Building2,
   Stethoscope,
   Bell,
@@ -35,22 +38,25 @@ export default function PatientDashboard() {
   const [hospitals, setHospitals] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [tourismRequests, setTourismRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     async function loadData() {
       try {
-        const [dash, hospList, docList, notifList] = await Promise.all([
+        const [dash, hospList, docList, notifList, tourismList] = await Promise.all([
           api.getPatientDashboard(),
           api.searchHospitals().catch(() => []),
           api.searchDoctors().catch(() => []),
-          api.getNotifications().catch(() => [])
+          api.getNotifications().catch(() => []),
+          api.getMyTourismRequests().catch(() => [])
         ]);
         setDashboardData(dash);
         setHospitals(Array.isArray(hospList) ? hospList.slice(0, 2) : []);
         setDoctors(Array.isArray(docList) ? docList.slice(0, 3) : []);
         setNotifications(Array.isArray(notifList) ? notifList.slice(0, 4) : []);
+        setTourismRequests(Array.isArray(tourismList) ? tourismList : []);
       } catch (err) {
         setError(err.message || 'Failed to load dashboard data');
       } finally {
@@ -161,6 +167,46 @@ export default function PatientDashboard() {
             </Link>
           </div>
         </div>
+      </div>
+
+      {/* Quick Healthcare Service Shortcuts */}
+      <div className="grid-cols-4" style={{ marginBottom: '1.5rem' }}>
+        <Link to="/hospitals" className="hs-service-tile">
+          <div className="kpi-icon-box" style={{ background: 'var(--primary-50)', color: 'var(--color-primary)' }}>
+            <Building2 size={18} />
+          </div>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>Search Hospitals</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Explore accredited centers</div>
+          </div>
+        </Link>
+        <Link to="/medical-records" className="hs-service-tile">
+          <div className="kpi-icon-box" style={{ background: '#EEF2FF', color: 'var(--color-secondary)' }}>
+            <ClipboardList size={18} />
+          </div>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>Medical Records</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{recentRecords.length} records logged</div>
+          </div>
+        </Link>
+        <Link to="/hospitals/compare" className="hs-service-tile">
+          <div className="kpi-icon-box" style={{ background: '#ECFEFF', color: 'var(--color-accent)' }}>
+            <Scale size={18} />
+          </div>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>Compare Hospitals</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Side-by-side matrix</div>
+          </div>
+        </Link>
+        <Link to="/medical-tourism" className="hs-service-tile">
+          <div className="kpi-icon-box" style={{ background: '#ECFDF5', color: 'var(--color-success)' }}>
+            <Plane size={18} />
+          </div>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>Medical Tourism</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{tourismRequests.length} active inquiries</div>
+          </div>
+        </Link>
       </div>
 
       {/* Vitals Summary KPIs */}
@@ -282,7 +328,7 @@ export default function PatientDashboard() {
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Recent Medical History</h3>
-              <Link to="/health-passport" className="btn btn-ghost btn-sm">Full Passport</Link>
+              <Link to="/medical-records" className="btn btn-ghost btn-sm">Full Records</Link>
             </div>
             {recentRecords.length === 0 ? (
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>No clinical records logged yet.</p>
@@ -318,6 +364,36 @@ export default function PatientDashboard() {
             <Link to="/emergency" className="btn btn-danger" style={{ width: '100%' }}>
               Open Emergency SOS Center
             </Link>
+          </div>
+
+          {/* Medical Tourism Request Status */}
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <h3 style={{ fontSize: '1.02rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <Plane size={17} color="var(--color-primary)" />
+                <span>Medical Tourism Status</span>
+              </h3>
+              <Link to="/medical-tourism" className="btn btn-ghost btn-sm">Open</Link>
+            </div>
+            {tourismRequests.length === 0 ? (
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                Plan international consultations and coordinate care with certified centers.
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                {tourismRequests.slice(0, 2).map((req) => (
+                  <div key={req.id} style={{ padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)', background: 'var(--bg-subtle)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                      <strong style={{ fontSize: '0.84rem' }}>{req.treatmentRequired || 'International Inquiry'}</strong>
+                      <span className="badge badge-primary">{req.status}</span>
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                      {req.hospitalName || req.doctorName || 'Care Team Assigned'}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Active Prescriptions */}

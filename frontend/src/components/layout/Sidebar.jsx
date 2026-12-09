@@ -166,6 +166,7 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                       onClick={handleLogout}
                       className="hs-nav-link"
                       title={item.title || item.label}
+                      aria-label={item.label}
                       style={{
                         width: '100%',
                         border: 'none',
@@ -190,6 +191,7 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                     className={navClass}
                     onClick={handleNavClick}
                     title={item.title || item.label}
+                    aria-label={item.label}
                   >
                     <Icon size={18} style={isDanger ? { color: '#F87171' } : undefined} />
                     <span
