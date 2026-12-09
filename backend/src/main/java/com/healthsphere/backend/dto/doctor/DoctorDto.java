@@ -22,6 +22,8 @@ public class DoctorDto {
     private Integer reviewCount;
     private String bio;
     private String imageUrl;
+    private String verificationStatus;
+    private BigDecimal accountBalance;
 
     public DoctorDto() {}
 
@@ -83,4 +85,10 @@ public class DoctorDto {
 
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+
+    public String getVerificationStatus() { return verificationStatus; }
+    public void setVerificationStatus(String verificationStatus) { this.verificationStatus = verificationStatus; }
+
+    public BigDecimal getAccountBalance() { return accountBalance; }
+    public void setAccountBalance(BigDecimal accountBalance) { this.accountBalance = accountBalance; }
 }

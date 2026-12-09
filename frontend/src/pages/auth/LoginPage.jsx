@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { getDashboardPath } from '../../config/navigation';
 import {
   HeartPulse,
   Lock,
@@ -24,7 +25,6 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -32,12 +32,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const authData = await login(email, password);
-      const destination = location.state?.from?.pathname || (
-        authData.role === 'DOCTOR' ? '/doctor/dashboard' :
-        authData.role === 'HOSPITAL' ? '/hospital/dashboard' :
-        authData.role === 'ADMIN' ? '/admin/dashboard' : '/patient/dashboard'
-      );
-      navigate(destination, { replace: true });
+      navigate(getDashboardPath(authData.role), { replace: true });
     } catch (err) {
       setError(err.message || 'Login failed. Please verify your credentials.');
     } finally {

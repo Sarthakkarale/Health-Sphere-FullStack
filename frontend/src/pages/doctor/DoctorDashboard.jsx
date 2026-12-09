@@ -122,7 +122,7 @@ export default function DoctorDashboard() {
         subtitle="Manage daily consultations, patient charting, e-prescriptions, and weekly practice availability."
         actions={
           <>
-            <Link to="/appointments/history" className="btn btn-secondary">
+            <Link to="/doctor/appointments" className="btn btn-secondary">
               <Calendar size={16} />
               <span>All Consultations</span>
             </Link>
@@ -147,16 +147,16 @@ export default function DoctorDashboard() {
           tone="primary"
         />
         <StatCard
-          label="Completed Consults"
-          value={data?.totalConsultations || 0}
-          helper="Total recorded sessions"
+          label="Total Patients"
+          value={data?.totalPatients ?? 0}
+          helper={`${data?.totalConsultations || 0} completed consults`}
           icon={CheckCircle}
           tone="success"
         />
         <StatCard
-          label="Consultation Balance"
-          value={`$${user?.accountBalance !== undefined ? Number(user.accountBalance).toFixed(2) : '0.00'}`}
-          helper="Practice wallet"
+          label="Settled Revenue"
+          value={`$${data?.totalRevenue !== undefined ? Number(data.totalRevenue).toFixed(2) : Number(user?.accountBalance || 0).toFixed(2)}`}
+          helper="Verified DB payments"
           icon={Wallet}
           tone="indigo"
         />
@@ -179,7 +179,7 @@ export default function DoctorDashboard() {
                 <Clock size={18} color="var(--color-primary)" />
                 <span>Today's Consultations ({todaySchedule.length})</span>
               </h3>
-              <Link to="/appointments/history" className="btn btn-ghost btn-sm">Full Schedule</Link>
+              <Link to="/doctor/today-schedule" className="btn btn-ghost btn-sm">Full Schedule</Link>
             </div>
 
             {todaySchedule.length === 0 ? (
@@ -223,7 +223,7 @@ export default function DoctorDashboard() {
                         <FilePlus size={14} /> Chart Patient
                       </button>
                       {appt.consultationType === 'VIDEO' && (
-                        <Link to="/appointments/history" className="btn btn-emerald btn-sm">
+                        <Link to="/doctor/sessions" className="btn btn-emerald btn-sm">
                           <Video size={14} /> Start Call
                         </Link>
                       )}

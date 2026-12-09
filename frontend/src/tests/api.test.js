@@ -9,6 +9,7 @@ test('Frontend API client structure and endpoints validation', async (t) => {
     assert.strictEqual(typeof api.login, 'function');
     assert.strictEqual(typeof api.register, 'function');
     assert.strictEqual(typeof api.getCurrentUser, 'function');
+    assert.strictEqual(typeof api.updateCurrentUser, 'function');
   });
 
   await t.test('Patient endpoints are registered', () => {
@@ -22,15 +23,36 @@ test('Frontend API client structure and endpoints validation', async (t) => {
   await t.test('Doctor endpoints are registered', () => {
     assert.strictEqual(typeof api.getDoctorDashboard, 'function');
     assert.strictEqual(typeof api.getDoctorAppointments, 'function');
+    assert.strictEqual(typeof api.updateDoctorAppointmentStatus, 'function');
+    assert.strictEqual(typeof api.getDoctorTodaySchedule, 'function');
+    assert.strictEqual(typeof api.getDoctorPatients, 'function');
+    assert.strictEqual(typeof api.getDoctorPatientDetail, 'function');
     assert.strictEqual(typeof api.getDoctorAvailability, 'function');
     assert.strictEqual(typeof api.updateDoctorAvailability, 'function');
+    assert.strictEqual(typeof api.getDoctorProfile, 'function');
+    assert.strictEqual(typeof api.updateDoctorProfile, 'function');
+    assert.strictEqual(typeof api.getDoctorPayments, 'function');
+    assert.strictEqual(typeof api.getDoctorRecords, 'function');
+    assert.strictEqual(typeof api.getDoctorPrescriptions, 'function');
   });
 
   await t.test('Hospital endpoints are registered', () => {
     assert.strictEqual(typeof api.getHospitalDashboard, 'function');
+    assert.strictEqual(typeof api.getHospitalProfile, 'function');
+    assert.strictEqual(typeof api.updateHospitalProfile, 'function');
+    assert.strictEqual(typeof api.getHospitalDoctors, 'function');
+    assert.strictEqual(typeof api.associateHospitalDoctor, 'function');
+    assert.strictEqual(typeof api.unassociateHospitalDoctor, 'function');
+    assert.strictEqual(typeof api.getHospitalWards, 'function');
     assert.strictEqual(typeof api.getHospitalBeds, 'function');
+    assert.strictEqual(typeof api.createHospitalBed, 'function');
     assert.strictEqual(typeof api.updateBedStatus, 'function');
     assert.strictEqual(typeof api.getHospitalDepartments, 'function');
+    assert.strictEqual(typeof api.updateDepartment, 'function');
+    assert.strictEqual(typeof api.getHospitalAppointments, 'function');
+    assert.strictEqual(typeof api.updateHospitalAppointmentStatus, 'function');
+    assert.strictEqual(typeof api.getHospitalPayments, 'function');
+    assert.strictEqual(typeof api.getHospitalOwnReviews, 'function');
   });
 
   await t.test('Public directory and comparison endpoints are registered', () => {

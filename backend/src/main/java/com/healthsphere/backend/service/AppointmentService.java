@@ -191,16 +191,71 @@ public class AppointmentService {
         AppointmentEntity appt = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found with ID: " + appointmentId));
 
-        appt.setStatus("CANCELLED");
-        appt.setPaymentStatus("REFUNDED");
+        UserEntity caller = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        boolean isOwnerPatient = appt.getPatient() != null && appt.getPatient().getUser() != null
+                && appt.getPatient().getUser().getId().equals(caller.getId());
+        boolean isOwnerDoctor = appt.getDoctor() != null && appt.getDoctor().getUser() != null
+                && appt.getDoctor().getUser().getId().equals(caller.getId());
+        boolean isOwnerHospital = appt.getHospital() != null && appt.getHospital().getUser() != null
+                && appt.getHospital().getUser().getId().equals(caller.getId());
+        boolean isAdmin = "ADMIN".equalsIgnoreCase(caller.getRole());
 
-        // Refund patient wallet
-        PatientProfileEntity pat = appt.getPatient();
-        if (pat != null && appt.getFee() != null) {
-            pat.setAccountBalance(pat.getAccountBalance().add(appt.getFee()));
-            patientProfileRepository.save(pat);
+        if (!isOwnerPatient && !isOwnerDoctor && !isOwnerHospital && !isAdmin) {
+            throw new BadRequestException("You are not authorized to cancel this appointment.");
         }
 
+        if (!"CANCELLED".equalsIgnoreCase(appt.getStatus())) {
+            appt.setStatus("CANCELLED");
+            appt.setPaymentStatus("REFUNDED");
+
+            PatientProfileEntity pat = appt.getPatient();
+            if (pat != null && appt.getFee() != null) {
+                pat.setAccountBalance(pat.getAccountBalance().add(appt.getFee()));
+                patientProfileRepository.save(pat);
+            }
+            appointmentRepository.save(appt);
+        }
+
+        return mapToDto(appt);
+    }
+
+    @Transactional
+    public AppointmentDto updateAppointmentStatusByDoctor(Long appointmentId, String doctorEmail, String rawStatus) {
+        AppointmentEntity appt = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found with ID: " + appointmentId));
+        if (appt.getDoctor() == null || appt.getDoctor().getUser() == null
+                || !appt.getDoctor().getUser().getEmail().equalsIgnoreCase(doctorEmail)) {
+            throw new BadRequestException("You are not authorized to update this appointment.");
+        }
+        return applyStatusTransition(appt, rawStatus);
+    }
+
+    @Transactional
+    public AppointmentDto updateAppointmentStatusByHospital(Long appointmentId, String hospitalEmail, String rawStatus) {
+        AppointmentEntity appt = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found with ID: " + appointmentId));
+        if (appt.getHospital() == null || appt.getHospital().getUser() == null
+                || !appt.getHospital().getUser().getEmail().equalsIgnoreCase(hospitalEmail)) {
+            throw new BadRequestException("You are not authorized to update this hospital appointment.");
+        }
+        return applyStatusTransition(appt, rawStatus);
+    }
+
+    private AppointmentDto applyStatusTransition(AppointmentEntity appt, String rawStatus) {
+        String normalized = rawStatus == null ? "" : rawStatus.trim().toUpperCase();
+        if (!List.of("PENDING", "CONFIRMED", "COMPLETED", "CANCELLED").contains(normalized)) {
+            throw new BadRequestException("Invalid appointment status: " + rawStatus);
+        }
+        if ("CANCELLED".equals(normalized) && !"CANCELLED".equalsIgnoreCase(appt.getStatus())) {
+            PatientProfileEntity pat = appt.getPatient();
+            if (pat != null && appt.getFee() != null) {
+                pat.setAccountBalance(pat.getAccountBalance().add(appt.getFee()));
+                patientProfileRepository.save(pat);
+            }
+            appt.setPaymentStatus("REFUNDED");
+        }
+        appt.setStatus(normalized);
         appointmentRepository.save(appt);
         return mapToDto(appt);
     }

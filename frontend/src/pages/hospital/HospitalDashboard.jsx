@@ -114,9 +114,9 @@ export default function HospitalDashboard() {
           }
         />
         <StatCard
-          label="Department Physicians"
-          value={totalDoctorsInDepts || departments.length}
-          helper={`${data?.pendingTourismCount || 0} pending tourism`}
+          label="Hospital Doctors"
+          value={data?.totalDoctors ?? totalDoctorsInDepts}
+          helper={`${data?.totalAppointments ?? 0} total appointments`}
           icon={Users}
           tone="indigo"
         />
@@ -185,7 +185,7 @@ export default function HospitalDashboard() {
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
             <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Recent Hospital Appointments</h3>
-            <Link to="/appointments/history" className="btn btn-ghost btn-sm">View all</Link>
+            <Link to="/hospital/appointments" className="btn btn-ghost btn-sm">View all</Link>
           </div>
           {appointments.length === 0 ? (
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>No recent patient appointments.</p>

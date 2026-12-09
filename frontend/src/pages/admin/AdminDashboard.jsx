@@ -15,7 +15,6 @@ import {
   Stethoscope,
   Calendar,
   Bed,
-  Plane,
   CheckCircle2,
   XCircle,
   BarChart3,
@@ -301,8 +300,8 @@ export default function AdminDashboard({ initialTab = 'overview' }) {
                 <Link to="/hospitals" className="btn btn-secondary">
                   <Bed size={16} /> Inspect Capacity ({stats?.totalBeds || 0})
                 </Link>
-                <Link to="/medical-tourism" className="btn btn-secondary">
-                  <Plane size={16} /> Tourism ({stats?.totalTourismInquiries || 0})
+                <Link to="/doctors" className="btn btn-secondary">
+                  <Stethoscope size={16} /> Doctors Directory ({stats?.totalDoctors || 0})
                 </Link>
               </div>
             </div>

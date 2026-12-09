@@ -52,6 +52,24 @@ public class MedicalRecordService {
                 .stream().map(this::mapPrescriptionToDto).collect(Collectors.toList());
     }
 
+    public List<MedicalRecordDto> getDoctorMedicalRecords(String doctorEmail) {
+        UserEntity user = userRepository.findByEmail(doctorEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found"));
+        DoctorProfileEntity doctor = doctorProfileRepository.findByUser(user)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor profile not found"));
+        return medicalRecordRepository.findByDoctorIdOrderByRecordDateDesc(doctor.getId())
+                .stream().map(this::mapRecordToDto).collect(Collectors.toList());
+    }
+
+    public List<PrescriptionDto> getDoctorPrescriptions(String doctorEmail) {
+        UserEntity user = userRepository.findByEmail(doctorEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found"));
+        DoctorProfileEntity doctor = doctorProfileRepository.findByUser(user)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor profile not found"));
+        return prescriptionRepository.findByDoctorIdOrderByCreatedAtDesc(doctor.getId())
+                .stream().map(this::mapPrescriptionToDto).collect(Collectors.toList());
+    }
+
     public VitalsDto getPatientVitals(String userEmail) {
         UserEntity user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));

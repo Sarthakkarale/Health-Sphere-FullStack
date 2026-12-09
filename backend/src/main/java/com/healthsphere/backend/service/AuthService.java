@@ -229,4 +229,43 @@ public class AuthService {
 
         return dto;
     }
+
+    @Transactional
+    public UserProfileDto updateCurrentUserProfile(String email, AuthProfileUpdateRequest req) {
+        UserEntity user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + email));
+
+        if ("PATIENT".equalsIgnoreCase(user.getRole())) {
+            patientProfileRepository.findByUser(user).ifPresent(p -> {
+                if (req.getName() != null && !req.getName().isBlank()) {
+                    String[] parts = req.getName().trim().split("\\s+", 2);
+                    p.setFirstName(parts[0]);
+                    p.setLastName(parts.length > 1 ? parts[1] : p.getLastName());
+                }
+                if (req.getPhone() != null) p.setPhone(req.getPhone().trim());
+                if (req.getAddress() != null) p.setAddress(req.getAddress().trim());
+                patientProfileRepository.save(p);
+            });
+        } else if ("DOCTOR".equalsIgnoreCase(user.getRole())) {
+            doctorProfileRepository.findByUser(user).ifPresent(d -> {
+                if (req.getName() != null && !req.getName().isBlank()) {
+                    String cleaned = req.getName().trim().replaceFirst("^Dr\\.\\s*", "");
+                    String[] parts = cleaned.split("\\s+", 2);
+                    d.setFirstName(parts[0]);
+                    d.setLastName(parts.length > 1 ? parts[1] : d.getLastName());
+                }
+                if (req.getPhone() != null) d.setPhone(req.getPhone().trim());
+                doctorProfileRepository.save(d);
+            });
+        } else if ("HOSPITAL".equalsIgnoreCase(user.getRole())) {
+            hospitalProfileRepository.findByUser(user).ifPresent(h -> {
+                if (req.getName() != null && !req.getName().isBlank()) h.setHospitalName(req.getName().trim());
+                if (req.getPhone() != null) h.setContact(req.getPhone().trim());
+                if (req.getAddress() != null) h.setAddress(req.getAddress().trim());
+                hospitalProfileRepository.save(h);
+            });
+        }
+
+        return getCurrentUserProfile(email);
+    }
 }

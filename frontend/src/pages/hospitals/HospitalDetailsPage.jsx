@@ -23,7 +23,7 @@ import {
 
 export default function HospitalDetailsPage() {
   const { id } = useParams();
-  const { user, isPatient } = useAuth();
+  const { isPatient } = useAuth();
 
   const [hospital, setHospital] = useState(null);
   const [doctors, setDoctors] = useState([]);
@@ -152,13 +152,15 @@ export default function HospitalDetailsPage() {
               </div>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 {isPatient && (
-                  <Link to={`/hospitals/compare?ids=${hospital.id}`} className="btn btn-secondary btn-sm">
-                    Compare
-                  </Link>
+                  <>
+                    <Link to={`/hospitals/compare?ids=${hospital.id}`} className="btn btn-secondary btn-sm">
+                      Compare
+                    </Link>
+                    <Link to="/appointments/book" className="btn btn-primary btn-sm">
+                      <Calendar size={14} /> Book Appointment
+                    </Link>
+                  </>
                 )}
-                <Link to="/appointments/book" className="btn btn-primary btn-sm">
-                  <Calendar size={14} /> Book Appointment
-                </Link>
               </div>
             </div>
           </div>
@@ -256,18 +258,20 @@ export default function HospitalDetailsPage() {
               </div>
             </div>
 
-            <div className="card" style={{ background: 'var(--primary-50)', borderColor: 'var(--primary-200)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--primary-800)', fontWeight: 700, marginBottom: '0.4rem' }}>
-                <Plane size={17} />
-                <span>International Medical Tourism</span>
+            {isPatient && (
+              <div className="card" style={{ background: 'var(--primary-50)', borderColor: 'var(--primary-200)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--primary-800)', fontWeight: 700, marginBottom: '0.4rem' }}>
+                  <Plane size={17} />
+                  <span>International Medical Tourism</span>
+                </div>
+                <p style={{ fontSize: '0.84rem', color: 'var(--primary-900)', opacity: 0.85, marginBottom: '1rem' }}>
+                  Request international care coordination, visa assistance letters, and airport transfers at this facility.
+                </p>
+                <Link to="/medical-tourism" className="btn btn-primary btn-sm" style={{ width: '100%' }}>
+                  Request Concierge Quote
+                </Link>
               </div>
-              <p style={{ fontSize: '0.84rem', color: 'var(--primary-900)', opacity: 0.85, marginBottom: '1rem' }}>
-                Request international care coordination, visa assistance letters, and airport transfers at this facility.
-              </p>
-              <Link to="/medical-tourism" className="btn btn-primary btn-sm" style={{ width: '100%' }}>
-                Request Concierge Quote
-              </Link>
-            </div>
+            )}
           </div>
         </div>
       )}
@@ -340,7 +344,9 @@ export default function HospitalDetailsPage() {
                   <strong className="tabular-nums" style={{ fontSize: '1.05rem' }}>${doc.consultationFee ?? 0}</strong>
                   <div style={{ display: 'flex', gap: '0.45rem' }}>
                     <Link to={`/doctors/${doc.id}`} className="btn btn-secondary btn-sm">Profile</Link>
-                    <Link to={`/appointments/book?doctorId=${doc.id}`} className="btn btn-primary btn-sm">Book</Link>
+                    {isPatient && (
+                      <Link to={`/appointments/book?doctorId=${doc.id}`} className="btn btn-primary btn-sm">Book</Link>
+                    )}
                   </div>
                 </div>
               </div>
@@ -366,7 +372,7 @@ export default function HospitalDetailsPage() {
             {reviewSuccess && <div className="hs-alert hs-alert-success">Review submitted successfully.</div>}
             {reviewError && <div className="hs-alert hs-alert-error">{reviewError}</div>}
 
-            {user ? (
+            {isPatient ? (
               <form onSubmit={handleReviewSubmit}>
                 <div className="form-group">
                   <label className="form-label">Rating</label>
@@ -395,10 +401,9 @@ export default function HospitalDetailsPage() {
               </form>
             ) : (
               <div style={{ textAlign: 'center', padding: '1rem', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)' }}>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.85rem' }}>
-                  Sign in to submit a verified review for {name}.
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  Only patient accounts can submit verified facility reviews.
                 </p>
-                <Link to="/login" className="btn btn-primary btn-sm">Sign In</Link>
               </div>
             )}
           </div>

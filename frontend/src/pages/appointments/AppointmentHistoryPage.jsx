@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader, EmptyState, Modal } from '../../components/common/UiPrimitives';
@@ -16,10 +16,16 @@ import {
 
 export default function AppointmentHistoryPage() {
   const { isDoctor, isHospital } = useAuth();
+  const [searchParams] = useSearchParams();
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('ALL');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState(searchParams.get('query') || '');
+
+  useEffect(() => {
+    const q = searchParams.get('query');
+    if (q !== null) setSearchTerm(q);
+  }, [searchParams]);
   const [cancellingId, setCancellingId] = useState(null);
   const [confirmCancelAppt, setConfirmCancelAppt] = useState(null);
   const [videoAppt, setVideoAppt] = useState(null);

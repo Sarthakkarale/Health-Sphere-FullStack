@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { PageHeader, EmptyState } from '../../components/common/UiPrimitives';
 import {
   Search,
@@ -26,6 +27,7 @@ const SPECIALTIES = [
 ];
 
 export default function DoctorSearchPage() {
+  const { isPatient } = useAuth();
   const [searchParams] = useSearchParams();
   const initialHospitalId = searchParams.get('hospitalId') || '';
   const initialSpecialization = searchParams.get('specialization') || '';
@@ -92,10 +94,12 @@ export default function DoctorSearchPage() {
         title="Find Board-Certified Specialists"
         subtitle="Review medical qualifications, hospital affiliations, consultation fees, and reserve slots online."
         actions={
-          <Link to="/appointments/book" className="btn btn-primary">
-            <CalendarPlus size={16} />
-            <span>Book Appointment</span>
-          </Link>
+          isPatient ? (
+            <Link to="/appointments/book" className="btn btn-primary">
+              <CalendarPlus size={16} />
+              <span>Book Appointment</span>
+            </Link>
+          ) : null
         }
       />
 
@@ -289,7 +293,9 @@ export default function DoctorSearchPage() {
                   </div>
                   <div style={{ display: 'flex', gap: '0.45rem' }}>
                     <Link to={`/doctors/${doc.id}`} className="btn btn-secondary btn-sm">Profile</Link>
-                    <Link to={`/appointments/book?doctorId=${doc.id}`} className="btn btn-primary btn-sm">Book</Link>
+                    {isPatient && (
+                      <Link to={`/appointments/book?doctorId=${doc.id}`} className="btn btn-primary btn-sm">Book</Link>
+                    )}
                   </div>
                 </div>
               </div>

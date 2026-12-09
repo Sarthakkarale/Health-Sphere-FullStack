@@ -1,12 +1,15 @@
 import React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { getSidebarSections, normalizeRole, ROLES } from '../../config/navigation';
 import {
   HeartPulse,
   LayoutDashboard,
   CalendarCheck,
-  CalendarPlus,
+  CalendarClock,
   FileHeart,
+  ClipboardList,
+  FilePlus2,
   Bot,
   Plane,
   Settings,
@@ -24,11 +27,45 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   BarChart3,
+  Video,
+  UserCog,
+  Receipt,
+  Star,
+  LifeBuoy,
   X
 } from 'lucide-react';
 
+const ICON_MAP = {
+  LayoutDashboard,
+  CalendarCheck,
+  CalendarClock,
+  FileHeart,
+  ClipboardList,
+  FilePlus2,
+  Bot,
+  Plane,
+  Settings,
+  Bed,
+  Building2,
+  Clock,
+  Users,
+  ShieldCheck,
+  Stethoscope,
+  HeartHandshake,
+  Scale,
+  PhoneCall,
+  Bell,
+  BarChart3,
+  Video,
+  UserCog,
+  Receipt,
+  Star,
+  LifeBuoy,
+  LogOut,
+};
+
 export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile }) {
-  const { user, logout, isPatient, isDoctor, isHospital, isAdmin } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   if (!user) return null;
@@ -44,7 +81,12 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
     navigate('/login');
   };
 
-  const roleLabel = (user.role || '').replace('ROLE_', '');
+  const roleLabel = normalizeRole(user.role);
+  const sections = getSidebarSections(user.role);
+  const profileTarget =
+    roleLabel === ROLES.DOCTOR ? '/doctor/profile' :
+    roleLabel === ROLES.HOSPITAL ? '/hospital/settings' : '/profile';
+
   const initials = (user.name || user.email || 'U')
     .split(' ')
     .map(part => part[0])
@@ -68,10 +110,10 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
               <HeartPulse size={20} />
             </div>
             <div className="hs-brand-text" style={{ overflow: 'hidden' }}>
-              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em', lineHeight: 1.15 }}>
-                Health<span style={{ color: 'var(--color-primary)' }}>Sphere</span>
+              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#FFFFFF', letterSpacing: '-0.02em', lineHeight: 1.15 }}>
+                Health<span style={{ color: '#38BDF8' }}>Sphere</span>
               </div>
-              <div style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+              <div style={{ fontSize: '0.64rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
                 Clinical Cloud
               </div>
             </div>
@@ -103,140 +145,71 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
 
         {/* Navigation Sections */}
         <nav className="hs-sidebar-nav" aria-label="Main navigation">
-          <div className="hs-nav-section">{roleLabel} Workspace</div>
+          {sections.map((section, idx) => (
+            <React.Fragment key={section.heading}>
+              <div
+                className="hs-nav-section"
+                style={idx > 0 ? { marginTop: '0.5rem' } : undefined}
+              >
+                {section.heading}
+              </div>
 
-          {isPatient && (
-            <>
-              <NavLink to="/patient/dashboard" className={navClass} onClick={handleNavClick} title="Patient Dashboard">
-                <LayoutDashboard size={18} />
-                <span className="hs-nav-label">Dashboard</span>
-              </NavLink>
-              <NavLink to="/appointments/book" className={navClass} onClick={handleNavClick} title="Book Appointment">
-                <CalendarPlus size={18} />
-                <span className="hs-nav-label">Book Appointment</span>
-              </NavLink>
-              <NavLink to="/appointments/history" className={navClass} onClick={handleNavClick} title="My Appointments">
-                <CalendarCheck size={18} />
-                <span className="hs-nav-label">Appointments</span>
-              </NavLink>
-              <NavLink to="/health-passport" className={navClass} onClick={handleNavClick} title="Health Passport">
-                <FileHeart size={18} />
-                <span className="hs-nav-label">Health Passport</span>
-              </NavLink>
-              <NavLink to="/ai-assistant" className={navClass} onClick={handleNavClick} title="AI Health Assistant">
-                <Bot size={18} />
-                <span className="hs-nav-label">AI Symptom Triage</span>
-              </NavLink>
-              <NavLink to="/medical-tourism" className={navClass} onClick={handleNavClick} title="Medical Tourism">
-                <Plane size={18} />
-                <span className="hs-nav-label">Medical Tourism</span>
-              </NavLink>
-              <NavLink to="/hospitals/compare" className={navClass} onClick={handleNavClick} title="Compare Hospitals">
-                <Scale size={18} />
-                <span className="hs-nav-label">Compare Hospitals</span>
-              </NavLink>
-            </>
-          )}
+              {section.items.map((item) => {
+                const Icon = ICON_MAP[item.icon] || LayoutDashboard;
+                const isDanger = item.tone === 'danger';
 
-          {isDoctor && (
-            <>
-              <NavLink to="/doctor/dashboard" className={navClass} onClick={handleNavClick} title="Doctor Dashboard">
-                <LayoutDashboard size={18} />
-                <span className="hs-nav-label">Clinical Console</span>
-              </NavLink>
-              <NavLink to="/doctor/schedule" className={navClass} onClick={handleNavClick} title="Availability & Schedule">
-                <Clock size={18} />
-                <span className="hs-nav-label">Availability & Fees</span>
-              </NavLink>
-              <NavLink to="/appointments/history" className={navClass} onClick={handleNavClick} title="Consultations">
-                <CalendarCheck size={18} />
-                <span className="hs-nav-label">Consultations</span>
-              </NavLink>
-              <NavLink to="/medical-tourism" className={navClass} onClick={handleNavClick} title="Tourism Inquiries">
-                <HeartHandshake size={18} />
-                <span className="hs-nav-label">Tourism Inquiries</span>
-              </NavLink>
-            </>
-          )}
+                if (item.action === 'logout') {
+                  return (
+                    <button
+                      key={`${section.heading}-${item.label}`}
+                      type="button"
+                      onClick={handleLogout}
+                      className="hs-nav-link"
+                      title={item.title || item.label}
+                      style={{
+                        width: '100%',
+                        border: 'none',
+                        background: 'transparent',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <Icon size={18} style={{ color: '#F87171' }} />
+                      <span className="hs-nav-label" style={{ color: '#FCA5A5', fontWeight: 600 }}>
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                }
 
-          {isHospital && (
-            <>
-              <NavLink to="/hospital/dashboard" className={navClass} onClick={handleNavClick} title="Hospital Dashboard">
-                <LayoutDashboard size={18} />
-                <span className="hs-nav-label">Operations Overview</span>
-              </NavLink>
-              <NavLink to="/hospital/beds" className={navClass} onClick={handleNavClick} title="Bed Management">
-                <Bed size={18} />
-                <span className="hs-nav-label">Bed Inventory</span>
-              </NavLink>
-              <NavLink to="/hospital/departments" className={navClass} onClick={handleNavClick} title="Departments">
-                <Building2 size={18} />
-                <span className="hs-nav-label">Departments</span>
-              </NavLink>
-              <NavLink to="/appointments/history" className={navClass} onClick={handleNavClick} title="Patient Appointments">
-                <CalendarCheck size={18} />
-                <span className="hs-nav-label">Appointments</span>
-              </NavLink>
-              <NavLink to="/medical-tourism" className={navClass} onClick={handleNavClick} title="Tourism Inquiries">
-                <Plane size={18} />
-                <span className="hs-nav-label">Tourism Inquiries</span>
-              </NavLink>
-            </>
-          )}
-
-          {isAdmin && (
-            <>
-              <NavLink to="/admin/dashboard" className={navClass} onClick={handleNavClick} title="Admin Dashboard">
-                <LayoutDashboard size={18} />
-                <span className="hs-nav-label">Platform Overview</span>
-              </NavLink>
-              <NavLink to="/admin/users" className={navClass} onClick={handleNavClick} title="User Management">
-                <Users size={18} />
-                <span className="hs-nav-label">User Directory</span>
-              </NavLink>
-              <NavLink to="/admin/verifications" className={navClass} onClick={handleNavClick} title="Verifications">
-                <ShieldCheck size={18} />
-                <span className="hs-nav-label">Verifications</span>
-              </NavLink>
-              <NavLink to="/admin/reports" className={navClass} onClick={handleNavClick} title="Analytics">
-                <BarChart3 size={18} />
-                <span className="hs-nav-label">Platform Analytics</span>
-              </NavLink>
-            </>
-          )}
-
-          <div className="hs-nav-section" style={{ marginTop: '0.5rem' }}>Care Network</div>
-
-          <NavLink to="/hospitals" end className={navClass} onClick={handleNavClick} title="Hospitals Directory">
-            <Building2 size={18} />
-            <span className="hs-nav-label">Hospitals</span>
-          </NavLink>
-          <NavLink to="/doctors" className={navClass} onClick={handleNavClick} title="Doctors Directory">
-            <Stethoscope size={18} />
-            <span className="hs-nav-label">Doctors Directory</span>
-          </NavLink>
-          <NavLink to="/emergency" className={navClass} onClick={handleNavClick} title="Emergency SOS">
-            <PhoneCall size={18} style={{ color: 'var(--color-danger)' }} />
-            <span className="hs-nav-label" style={{ color: 'var(--color-danger)', fontWeight: 600 }}>Emergency SOS</span>
-          </NavLink>
-
-          <div className="hs-nav-section" style={{ marginTop: '0.5rem' }}>Account</div>
-
-          <NavLink to="/notifications" className={navClass} onClick={handleNavClick} title="Notifications">
-            <Bell size={18} />
-            <span className="hs-nav-label">Notifications</span>
-          </NavLink>
-          <NavLink to="/profile" className={navClass} onClick={handleNavClick} title="Profile & Wallet">
-            <Settings size={18} />
-            <span className="hs-nav-label">Settings & Wallet</span>
-          </NavLink>
+                return (
+                  <NavLink
+                    key={`${section.heading}-${item.to}-${item.label}`}
+                    to={item.to}
+                    end={Boolean(item.end)}
+                    className={navClass}
+                    onClick={handleNavClick}
+                    title={item.title || item.label}
+                  >
+                    <Icon size={18} style={isDanger ? { color: '#F87171' } : undefined} />
+                    <span
+                      className="hs-nav-label"
+                      style={isDanger ? { color: '#FCA5A5', fontWeight: 600 } : undefined}
+                    >
+                      {item.label}
+                    </span>
+                  </NavLink>
+                );
+              })}
+            </React.Fragment>
+          ))}
         </nav>
 
         {/* Bottom User Profile & Logout */}
         <div className="hs-sidebar-footer">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', gap: '0.6rem' }}>
             <Link
-              to="/profile"
+              to={profileTarget}
               onClick={handleNavClick}
               style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, textDecoration: 'none' }}
             >
@@ -256,10 +229,10 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                 {initials}
               </div>
               <div className="hs-profile-meta" style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#F8FAFC', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {user.name || user.email}
                 </div>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--color-primary)' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#38BDF8' }}>
                   {roleLabel}
                 </div>
               </div>

@@ -17,7 +17,7 @@ import {
 
 export default function DoctorProfilePage() {
   const { id } = useParams();
-  const { user } = useAuth();
+  const { isPatient } = useAuth();
 
   const [doctor, setDoctor] = useState(null);
   const [reviews, setReviews] = useState([]);
@@ -187,7 +187,7 @@ export default function DoctorProfilePage() {
               Patient Reviews ({reviews.length})
             </h2>
 
-            {user && (
+            {isPatient && (
               <form onSubmit={handleReviewSubmit} style={{ padding: '1.1rem', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', marginBottom: '1.25rem' }}>
                 <h3 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '0.75rem' }}>Leave a Consultation Review</h3>
                 {reviewSuccess && <div className="hs-alert hs-alert-success">Review posted successfully.</div>}
@@ -270,13 +270,17 @@ export default function DoctorProfilePage() {
               </div>
             </div>
 
-            <Link to={`/appointments/book?doctorId=${doctor.id}`} className="btn btn-primary btn-lg" style={{ width: '100%' }}>
-              <Calendar size={17} /> Schedule Appointment
-            </Link>
+            {isPatient && (
+              <>
+                <Link to={`/appointments/book?doctorId=${doctor.id}`} className="btn btn-primary btn-lg" style={{ width: '100%' }}>
+                  <Calendar size={17} /> Schedule Appointment
+                </Link>
 
-            <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textAlign: 'center', marginTop: '0.85rem' }}>
-              Atomic slot locking prevents double-booking conflicts.
-            </p>
+                <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textAlign: 'center', marginTop: '0.85rem' }}>
+                  Atomic slot locking prevents double-booking conflicts.
+                </p>
+              </>
+            )}
           </div>
         </div>
       </div>

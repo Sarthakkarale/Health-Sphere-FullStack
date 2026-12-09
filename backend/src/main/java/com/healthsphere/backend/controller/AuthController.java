@@ -1,5 +1,6 @@
 package com.healthsphere.backend.controller;
 
+import com.healthsphere.backend.dto.auth.AuthProfileUpdateRequest;
 import com.healthsphere.backend.dto.auth.AuthResponse;
 import com.healthsphere.backend.dto.auth.LoginRequest;
 import com.healthsphere.backend.dto.auth.RegisterRequest;
@@ -38,5 +39,13 @@ public class AuthController {
     public ResponseEntity<ApiResponse<UserProfileDto>> getCurrentUser(@AuthenticationPrincipal UserDetails userDetails) {
         UserProfileDto profile = authService.getCurrentUserProfile(userDetails.getUsername());
         return ResponseEntity.ok(ApiResponse.ok("Profile retrieved", profile));
+    }
+
+    @PutMapping("/me")
+    public ResponseEntity<ApiResponse<UserProfileDto>> updateCurrentUser(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestBody AuthProfileUpdateRequest request) {
+        UserProfileDto updated = authService.updateCurrentUserProfile(userDetails.getUsername(), request);
+        return ResponseEntity.ok(ApiResponse.ok("Profile updated successfully", updated));
     }
 }

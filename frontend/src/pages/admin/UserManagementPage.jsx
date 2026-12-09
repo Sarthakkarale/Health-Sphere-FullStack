@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import { PageHeader, EmptyState } from '../../components/common/UiPrimitives';
 import { Users, UserX, UserCheck, Search } from 'lucide-react';
@@ -6,9 +7,15 @@ import { Users, UserX, UserCheck, Search } from 'lucide-react';
 const PAGE_SIZE = 10;
 
 export default function UserManagementPage() {
+  const [searchParams] = useSearchParams();
   const [users, setUsers] = useState([]);
   const [filterRole, setFilterRole] = useState('ALL');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState(searchParams.get('query') || '');
+
+  useEffect(() => {
+    const q = searchParams.get('query');
+    if (q !== null) setSearchTerm(q);
+  }, [searchParams]);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
