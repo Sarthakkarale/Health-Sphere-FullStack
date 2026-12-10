@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import {
   PageHeader,
   StatCard,
@@ -35,30 +36,34 @@ export default function AdminDashboard({ initialTab = 'overview' }) {
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  const loadAll = async () => {
-    setLoading(true);
+  const loadAll = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       const [statsRes, usersRes, hospRes, docRes] = await Promise.all([
         api.getAdminStats(),
         api.getAdminUsers().catch(() => []),
-        api.searchHospitals().catch(() => []),
-        api.searchDoctors().catch(() => [])
+        api.getAdminHospitals().catch(() => []),
+        api.getAdminDoctors().catch(() => [])
       ]);
       setStats(statsRes);
       setUsers(Array.isArray(usersRes) ? usersRes : []);
       setHospitals(Array.isArray(hospRes) ? hospRes : []);
       setDoctors(Array.isArray(docRes) ? docRes : []);
     } catch (err) {
-      setError(err.message || 'Failed to load admin statistics');
+      if (!silent) setError(err.message || 'Failed to load admin statistics');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadAll();
-  }, []);
+    loadAll(false);
+  }, [loadAll]);
+
+  useRealtimeRefresh(['VERIFICATION_UPDATED', 'TOURISM_UPDATED', 'APPOINTMENT_UPDATED', 'BED_UPDATED'], () => {
+    loadAll(true);
+  });
 
   const handleVerifyHospital = async (hospitalId, status) => {
     try {
@@ -74,6 +79,7 @@ export default function AdminDashboard({ initialTab = 'overview' }) {
   const handleVerifyDoctor = async (doctorId, status) => {
     try {
       await api.verifyDoctor(doctorId, status);
+      setDoctors(prev => prev.map(d => d.id === doctorId ? { ...d, verificationStatus: status } : d));
       setActionMsg(`Doctor #${doctorId} verification updated to ${status}`);
       setTimeout(() => setActionMsg(''), 3500);
     } catch (err) {
@@ -228,6 +234,7 @@ export default function AdminDashboard({ initialTab = 'overview' }) {
                     <th>Specialization</th>
                     <th>Registration</th>
                     <th>Hospital</th>
+                    <th>Status</th>
                     <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
@@ -241,6 +248,11 @@ export default function AdminDashboard({ initialTab = 'overview' }) {
                       <td><span className="badge badge-primary">{d.specialization}</span></td>
                       <td style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{d.registrationNumber}</td>
                       <td style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>{d.hospitalName || 'Independent'}</td>
+                      <td>
+                        <span className={`badge ${d.verificationStatus === 'VERIFIED' ? 'badge-success' : d.verificationStatus === 'REJECTED' ? 'badge-danger' : 'badge-warning'}`}>
+                          {d.verificationStatus || 'PENDING'}
+                        </span>
+                      </td>
                       <td style={{ textAlign: 'right' }}>
                         <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
                           <button type="button" onClick={() => handleVerifyDoctor(d.id, 'VERIFIED')} className="btn btn-emerald btn-sm">

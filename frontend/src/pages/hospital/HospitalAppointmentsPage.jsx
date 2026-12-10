@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { PageHeader, EmptyState, PageSkeleton } from '../../components/common/UiPrimitives';
 import { CalendarCheck, Search, CheckCircle2, XCircle, Video } from 'lucide-react';
 
@@ -19,12 +20,25 @@ export default function HospitalAppointmentsPage() {
     if (q !== null) setSearchTerm(q);
   }, [searchParams]);
 
-  useEffect(() => {
-    api.getHospitalAppointments()
-      .then((res) => setAppointments(Array.isArray(res) ? res : []))
-      .catch((err) => setError(err.message || 'Unable to load hospital appointments.'))
-      .finally(() => setLoading(false));
+  const loadHospitalAppointments = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const res = await api.getHospitalAppointments();
+      setAppointments(Array.isArray(res) ? res : []);
+    } catch (err) {
+      if (!silent) setError(err.message || 'Unable to load hospital appointments.');
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadHospitalAppointments(false);
+  }, [loadHospitalAppointments]);
+
+  useRealtimeRefresh('APPOINTMENT_UPDATED', () => {
+    loadHospitalAppointments(true);
+  });
 
   const handleStatusChange = async (id, status) => {
     setUpdatingId(id);

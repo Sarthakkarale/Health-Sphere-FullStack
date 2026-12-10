@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
-import { PageHeader, EmptyState, PageSkeleton } from '../../components/common/UiPrimitives';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
+import { PageHeader, EmptyState, PageSkeleton, Modal } from '../../components/common/UiPrimitives';
 import {
   CalendarCheck,
   Search,
   CheckCircle2,
   XCircle,
+  Clock,
   Video,
   FilePlus2
 } from 'lucide-react';
@@ -18,6 +20,10 @@ export default function DoctorAppointmentsPage() {
   const [filter, setFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState(searchParams.get('query') || '');
   const [updatingId, setUpdatingId] = useState(null);
+  const [rescheduleTarget, setRescheduleTarget] = useState(null);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleTime, setRescheduleTime] = useState('10:00');
+  const [rescheduling, setRescheduling] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -26,22 +32,51 @@ export default function DoctorAppointmentsPage() {
     if (q !== null) setSearchTerm(q);
   }, [searchParams]);
 
-  const loadAppointments = async () => {
-    setLoading(true);
+  const loadAppointments = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       const data = await api.getDoctorAppointments();
       setAppointments(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(err.message || 'Unable to load doctor appointments.');
+      if (!silent) setError(err.message || 'Unable to load doctor appointments.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadAppointments();
-  }, []);
+    loadAppointments(false);
+  }, [loadAppointments]);
+
+  useRealtimeRefresh('APPOINTMENT_UPDATED', () => {
+    loadAppointments(true);
+  });
+
+  const openReschedule = (appt) => {
+    setRescheduleTarget(appt);
+    setRescheduleDate(appt.appointmentDate || new Date().toISOString().split('T')[0]);
+    setRescheduleTime(appt.appointmentTime || '10:00');
+    setError('');
+  };
+
+  const handleRescheduleSubmit = async (e) => {
+    e.preventDefault();
+    if (!rescheduleTarget) return;
+    setRescheduling(true);
+    setError('');
+    setNotice('');
+    try {
+      const updated = await api.rescheduleDoctorAppointment(rescheduleTarget.id, rescheduleDate, rescheduleTime);
+      setAppointments((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+      setNotice(`Appointment #${updated.id} rescheduled to ${updated.appointmentDate} at ${updated.appointmentTime}.`);
+      setRescheduleTarget(null);
+    } catch (err) {
+      setError(err.message || 'Failed to reschedule appointment.');
+    } finally {
+      setRescheduling(false);
+    }
+  };
 
   const handleStatusChange = async (id, status) => {
     setUpdatingId(id);
@@ -172,8 +207,26 @@ export default function DoctorAppointmentsPage() {
                       >
                         <FilePlus2 size={13} /> Chart
                       </Link>
+                      {app.status === 'PENDING' && (
+                        <button
+                          type="button"
+                          disabled={updatingId === app.id}
+                          onClick={() => handleStatusChange(app.id, 'CONFIRMED')}
+                          className="btn btn-primary btn-sm"
+                        >
+                          <CheckCircle2 size={13} /> Accept
+                        </button>
+                      )}
                       {(app.status === 'CONFIRMED' || app.status === 'PENDING') && (
                         <>
+                          <button
+                            type="button"
+                            disabled={updatingId === app.id}
+                            onClick={() => openReschedule(app)}
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <Clock size={13} /> Reschedule
+                          </button>
                           <button
                             type="button"
                             disabled={updatingId === app.id}
@@ -188,7 +241,7 @@ export default function DoctorAppointmentsPage() {
                             onClick={() => handleStatusChange(app.id, 'CANCELLED')}
                             className="btn btn-danger btn-sm"
                           >
-                            <XCircle size={13} /> Cancel
+                            <XCircle size={13} /> Reject
                           </button>
                         </>
                       )}
@@ -200,6 +253,46 @@ export default function DoctorAppointmentsPage() {
           </table>
         </div>
       )}
+
+      <Modal
+        open={Boolean(rescheduleTarget)}
+        onClose={() => setRescheduleTarget(null)}
+        title={`Reschedule Appointment #${rescheduleTarget?.id || ''}`}
+        subtitle={rescheduleTarget ? `Patient: ${rescheduleTarget.patientName}` : ''}
+      >
+        <form onSubmit={handleRescheduleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div>
+            <label className="form-label">New Consultation Date</label>
+            <input
+              type="date"
+              className="form-input"
+              min={new Date().toISOString().split('T')[0]}
+              value={rescheduleDate}
+              onChange={(e) => setRescheduleDate(e.target.value)}
+              required
+            />
+          </div>
+          <div>
+            <label className="form-label">New Time Slot</label>
+            <select
+              className="form-select"
+              value={rescheduleTime}
+              onChange={(e) => setRescheduleTime(e.target.value)}
+              required
+            >
+              {['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30'].map((slot) => (
+                <option key={slot} value={slot}>{slot}</option>
+              ))}
+            </select>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.5rem' }}>
+            <button type="button" className="btn btn-secondary" onClick={() => setRescheduleTarget(null)}>Cancel</button>
+            <button type="submit" className="btn btn-primary" disabled={rescheduling}>
+              {rescheduling ? 'Saving...' : 'Confirm Reschedule'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

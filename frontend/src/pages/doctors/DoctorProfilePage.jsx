@@ -123,7 +123,7 @@ export default function DoctorProfilePage() {
               boxShadow: 'var(--shadow-md)'
             }}>
               {doctor.imageUrl ? (
-                <img src={doctor.imageUrl} alt={doctorName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <img src={doctor.imageUrl} alt={doctorName} onError={(e) => { e.currentTarget.style.display = 'none'; }} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               ) : initials}
             </div>
 

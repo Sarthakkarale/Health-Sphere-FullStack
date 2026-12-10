@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../../services/api';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { PageHeader, EmptyState, PageSkeleton } from '../../components/common/UiPrimitives';
 import {
   FileText,
@@ -20,20 +21,30 @@ export default function MedicalRecordsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    Promise.all([
-      api.getPatientRecords().catch((err) => {
-        setError(err.message || 'Unable to load medical records.');
-        return [];
-      }),
-      api.getPatientPrescriptions().catch(() => [])
-    ])
-      .then(([recData, rxData]) => {
-        setRecords(Array.isArray(recData) ? recData : []);
-        setPrescriptions(Array.isArray(rxData) ? rxData : []);
-      })
-      .finally(() => setLoading(false));
+  const loadClinicalRecords = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [recData, rxData] = await Promise.all([
+        api.getPatientRecords().catch((err) => {
+          if (!silent) setError(err.message || 'Unable to load medical records.');
+          return [];
+        }),
+        api.getPatientPrescriptions().catch(() => [])
+      ]);
+      setRecords(Array.isArray(recData) ? recData : []);
+      setPrescriptions(Array.isArray(rxData) ? rxData : []);
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadClinicalRecords(false);
+  }, [loadClinicalRecords]);
+
+  useRealtimeRefresh(['MEDICAL_RECORD_CREATED', 'PRESCRIPTION_CREATED'], () => {
+    loadClinicalRecords(true);
+  });
 
   if (loading) {
     return <PageSkeleton cards={2} blocks={2} />;

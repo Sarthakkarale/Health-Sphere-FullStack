@@ -5,12 +5,16 @@ import com.healthsphere.backend.dto.medical.PrescriptionDto;
 import com.healthsphere.backend.dto.medical.VitalsDto;
 import com.healthsphere.backend.entity.*;
 import com.healthsphere.backend.exception.ResourceNotFoundException;
+import com.healthsphere.backend.realtime.RealtimeEventPublisher;
 import com.healthsphere.backend.repository.*;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -21,7 +25,10 @@ public class MedicalRecordService {
     private final PatientProfileRepository patientProfileRepository;
     private final DoctorProfileRepository doctorProfileRepository;
     private final AppointmentRepository appointmentRepository;
+    private final MedicalTourismRequestRepository medicalTourismRequestRepository;
+    private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final RealtimeEventPublisher realtimeEventPublisher;
 
     public MedicalRecordService(
             MedicalRecordRepository medicalRecordRepository,
@@ -29,13 +36,19 @@ public class MedicalRecordService {
             PatientProfileRepository patientProfileRepository,
             DoctorProfileRepository doctorProfileRepository,
             AppointmentRepository appointmentRepository,
-            UserRepository userRepository) {
+            MedicalTourismRequestRepository medicalTourismRequestRepository,
+            NotificationRepository notificationRepository,
+            UserRepository userRepository,
+            RealtimeEventPublisher realtimeEventPublisher) {
         this.medicalRecordRepository = medicalRecordRepository;
         this.prescriptionRepository = prescriptionRepository;
         this.patientProfileRepository = patientProfileRepository;
         this.doctorProfileRepository = doctorProfileRepository;
         this.appointmentRepository = appointmentRepository;
+        this.medicalTourismRequestRepository = medicalTourismRequestRepository;
+        this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
+        this.realtimeEventPublisher = realtimeEventPublisher;
     }
 
     public List<MedicalRecordDto> getPatientMedicalRecords(String userEmail) {
@@ -115,6 +128,7 @@ public class MedicalRecordService {
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor profile not found"));
         PatientProfileEntity patient = patientProfileRepository.findById(dto.getPatientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found with ID: " + dto.getPatientId()));
+        verifyDoctorAuthorizedForPatient(doctor, patient);
 
         MedicalRecordEntity record = new MedicalRecordEntity();
         record.setPatient(patient);
@@ -137,6 +151,9 @@ public class MedicalRecordService {
         record.setStatus("ACTIVE");
 
         medicalRecordRepository.save(record);
+        notifyPatientRecordUpdate(patient, doctor, "New Medical Record Added",
+                "Dr. " + doctor.getFirstName() + " " + doctor.getLastName() + " added clinical record: " + record.getTitle() + ".",
+                "MEDICAL_RECORD_CREATED", record.getId());
         return mapRecordToDto(record);
     }
 
@@ -148,6 +165,7 @@ public class MedicalRecordService {
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor profile not found"));
         PatientProfileEntity patient = patientProfileRepository.findById(dto.getPatientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found with ID: " + dto.getPatientId()));
+        verifyDoctorAuthorizedForPatient(doctor, patient);
 
         PrescriptionEntity rx = new PrescriptionEntity();
         rx.setPatient(patient);
@@ -165,7 +183,49 @@ public class MedicalRecordService {
         rx.setStatus("ACTIVE");
 
         prescriptionRepository.save(rx);
+        notifyPatientRecordUpdate(patient, doctor, "New Prescription Issued",
+                "Dr. " + doctor.getFirstName() + " " + doctor.getLastName() + " issued prescription for " + rx.getMedication() + ".",
+                "PRESCRIPTION_CREATED", rx.getId());
         return mapPrescriptionToDto(rx);
+    }
+
+    private void verifyDoctorAuthorizedForPatient(DoctorProfileEntity doctor, PatientProfileEntity patient) {
+        boolean hasAppointment = appointmentRepository.findByDoctorIdOrderByAppointmentDateDesc(doctor.getId()).stream()
+                .anyMatch(a -> a.getPatient() != null && a.getPatient().getId().equals(patient.getId()));
+        if (hasAppointment) return;
+
+        String docUid = doctor.getUser() != null ? doctor.getUser().getUid() : null;
+        boolean hasTourism = docUid != null && medicalTourismRequestRepository
+                .findByDoctorOrAssignedDoctorUserUidOrderByCreatedAtDesc(docUid).stream()
+                .anyMatch(r -> r.getPatient() != null && r.getPatient().getId().equals(patient.getId()));
+        if (!hasTourism) {
+            throw new AccessDeniedException("You are not authorized to add clinical records for an unassigned patient.");
+        }
+    }
+
+    private void notifyPatientRecordUpdate(
+            PatientProfileEntity patient,
+            DoctorProfileEntity doctor,
+            String title,
+            String description,
+            String eventType,
+            Long entityId) {
+        if (patient.getUser() == null) return;
+        NotificationEntity notif = new NotificationEntity();
+        notif.setUser(patient.getUser());
+        notif.setTitle(title);
+        notif.setDescription(description);
+        notif.setType("PRESCRIPTION");
+        NotificationEntity saved = notificationRepository.save(notif);
+        realtimeEventPublisher.publishNotification(patient.getUser().getEmail(), saved);
+        realtimeEventPublisher.publishUserEvent(
+                Set.of(patient.getUser().getEmail()),
+                eventType,
+                "CREATED",
+                entityId,
+                "ACTIVE",
+                Map.of("patientId", patient.getId(), "doctorId", doctor.getId())
+        );
     }
 
     private MedicalRecordDto mapRecordToDto(MedicalRecordEntity r) {

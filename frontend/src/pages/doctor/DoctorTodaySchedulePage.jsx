@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { PageHeader, EmptyState, PageSkeleton } from '../../components/common/UiPrimitives';
 import {
   CalendarClock,
@@ -20,22 +21,26 @@ export default function DoctorTodaySchedulePage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const loadSchedule = async () => {
-    setLoading(true);
+  const loadSchedule = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       const data = await api.getDoctorTodaySchedule();
       setAppointments(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(err.message || "Unable to load today's schedule.");
+      if (!silent) setError(err.message || "Unable to load today's schedule.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadSchedule();
-  }, []);
+    loadSchedule(false);
+  }, [loadSchedule]);
+
+  useRealtimeRefresh('APPOINTMENT_UPDATED', () => {
+    loadSchedule(true);
+  });
 
   const handleStatusUpdate = async (id, status) => {
     setUpdatingId(id);

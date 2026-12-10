@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { api } from '../../services/api';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { PageHeader, EmptyState, PageSkeleton } from '../../components/common/UiPrimitives';
 import { Scale, MapPin, Star, X, Building2, AlertCircle } from 'lucide-react';
 
@@ -28,24 +29,34 @@ export default function HospitalComparePage() {
     });
   }, []);
 
-  useEffect(() => {
+  const loadComparison = useCallback(async (silent = false) => {
     if (hospitalIds.length === 0) {
       setHospitals([]);
-      setLoading(false);
+      if (!silent) setLoading(false);
       return;
     }
-
-    setLoading(true);
-    api.compareHospitals(hospitalIds)
-      .then((data) => {
-        setHospitals(Array.isArray(data) ? data : []);
-        setError(null);
-      })
-      .catch((err) => {
-        setError(err.message || 'Failed to fetch hospital comparison data.');
-      })
-      .finally(() => setLoading(false));
+    if (!silent) setLoading(true);
+    try {
+      const data = await api.compareHospitals(hospitalIds);
+      setHospitals(Array.isArray(data) ? data : []);
+      setError(null);
+    } catch (err) {
+      if (!silent) setError(err.message || 'Failed to fetch hospital comparison data.');
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }, [hospitalIds]);
+
+  useEffect(() => {
+    loadComparison(false);
+  }, [loadComparison]);
+
+  useRealtimeRefresh('BED_UPDATED', () => {
+    api.searchHospitals().then((hospList) => {
+      if (Array.isArray(hospList)) setAllHospitals(hospList);
+    }).catch(() => {});
+    loadComparison(true);
+  });
 
   const removeHospital = (id) => {
     setLimitNotice('');

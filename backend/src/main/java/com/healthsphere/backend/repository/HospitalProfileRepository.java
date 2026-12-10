@@ -15,6 +15,7 @@ public interface HospitalProfileRepository extends JpaRepository<HospitalProfile
     Optional<HospitalProfileEntity> findByUser(UserEntity user);
     Optional<HospitalProfileEntity> findByUserId(Long userId);
     Optional<HospitalProfileEntity> findByUserUid(String uid);
+    boolean existsByRegistrationNumber(String registrationNumber);
 
     @Query("SELECT h FROM HospitalProfileEntity h WHERE " +
            "(:query IS NULL OR LOWER(h.hospitalName) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(h.city) LIKE LOWER(CONCAT('%', :query, '%'))) AND " +

@@ -25,17 +25,33 @@ export function AuthProvider({ children }) {
     loadUser();
   }, []);
 
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setToken(null);
+      setTokenState(null);
+      setUser(null);
+    };
+    window.addEventListener('hs:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('hs:unauthorized', handleUnauthorized);
+  }, []);
+
   const login = async (email, password) => {
     const authData = await api.login({ email, password });
     setToken(authData.token);
     setTokenState(authData.token);
-    setUser({
+    const fallbackUser = {
       uid: authData.uid,
       email: authData.email,
       role: authData.role,
       name: authData.name,
       profileId: authData.profileId,
-    });
+    };
+    try {
+      const fullProfile = await api.getCurrentUser();
+      setUser(fullProfile || fallbackUser);
+    } catch {
+      setUser(fallbackUser);
+    }
     return authData;
   };
 
@@ -43,13 +59,19 @@ export function AuthProvider({ children }) {
     const authData = await api.register(userData);
     setToken(authData.token);
     setTokenState(authData.token);
-    setUser({
+    const fallbackUser = {
       uid: authData.uid,
       email: authData.email,
       role: authData.role,
       name: authData.name,
       profileId: authData.profileId,
-    });
+    };
+    try {
+      const fullProfile = await api.getCurrentUser();
+      setUser(fullProfile || fallbackUser);
+    } catch {
+      setUser(fallbackUser);
+    }
     return authData;
   };
 

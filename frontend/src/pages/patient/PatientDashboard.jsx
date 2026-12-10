@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { api } from '../../services/api';
 import {
   PageHeader,
@@ -42,29 +43,36 @@ export default function PatientDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const [dash, hospList, docList, notifList, tourismList] = await Promise.all([
-          api.getPatientDashboard(),
-          api.searchHospitals().catch(() => []),
-          api.searchDoctors().catch(() => []),
-          api.getNotifications().catch(() => []),
-          api.getMyTourismRequests().catch(() => [])
-        ]);
-        setDashboardData(dash);
-        setHospitals(Array.isArray(hospList) ? hospList.slice(0, 2) : []);
-        setDoctors(Array.isArray(docList) ? docList.slice(0, 3) : []);
-        setNotifications(Array.isArray(notifList) ? notifList.slice(0, 4) : []);
-        setTourismRequests(Array.isArray(tourismList) ? tourismList : []);
-      } catch (err) {
-        setError(err.message || 'Failed to load dashboard data');
-      } finally {
-        setLoading(false);
-      }
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [dash, hospList, docList, notifList, tourismList] = await Promise.all([
+        api.getPatientDashboard(),
+        api.searchHospitals().catch(() => []),
+        api.searchDoctors().catch(() => []),
+        api.getNotifications().catch(() => []),
+        api.getMyTourismRequests().catch(() => [])
+      ]);
+      setDashboardData(dash);
+      setHospitals(Array.isArray(hospList) ? hospList.slice(0, 2) : []);
+      setDoctors(Array.isArray(docList) ? docList.slice(0, 3) : []);
+      setNotifications(Array.isArray(notifList) ? notifList.slice(0, 4) : []);
+      setTourismRequests(Array.isArray(tourismList) ? tourismList : []);
+    } catch (err) {
+      if (!silent) setError(err.message || 'Failed to load dashboard data');
+    } finally {
+      if (!silent) setLoading(false);
     }
-    loadData();
   }, []);
+
+  useEffect(() => {
+    loadData(false);
+  }, [loadData]);
+
+  useRealtimeRefresh(
+    ['APPOINTMENT_UPDATED', 'TOURISM_UPDATED', 'NOTIFICATION_CREATED', 'MEDICAL_RECORD_CREATED', 'PRESCRIPTION_CREATED', 'BED_UPDATED'],
+    () => loadData(true)
+  );
 
   if (loading) {
     return <PageSkeleton cards={4} blocks={2} />;

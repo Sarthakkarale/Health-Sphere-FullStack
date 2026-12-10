@@ -232,7 +232,7 @@ export default function DoctorSearchPage() {
                       flexShrink: 0
                     }}>
                       {doc.imageUrl ? (
-                        <img src={doc.imageUrl} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <img src={doc.imageUrl} alt={name} onError={(e) => { e.currentTarget.style.display = 'none'; }} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       ) : initials}
                     </div>
 

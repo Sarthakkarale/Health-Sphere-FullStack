@@ -39,6 +39,12 @@ async function request(endpoint, options = {}) {
     const result = await response.json().catch(() => ({ success: false, message: 'Invalid response from server' }));
 
     if (!response.ok) {
+      if (response.status === 401 && endpoint !== '/auth/login' && endpoint !== '/auth/register') {
+        setToken(null);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('hs:unauthorized'));
+        }
+      }
       const errorMsg = result?.message || `Request failed with status ${response.status}`;
       throw new Error(errorMsg);
     }
@@ -69,6 +75,11 @@ export const api = {
   getDoctorAppointments: () => request('/doctor/appointments'),
   updateDoctorAppointmentStatus: (id, status) =>
     request(`/doctor/appointments/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  rescheduleDoctorAppointment: (id, appointmentDate, appointmentTime) =>
+    request(`/doctor/appointments/${id}/reschedule`, {
+      method: 'PUT',
+      body: JSON.stringify({ appointmentDate, appointmentTime }),
+    }),
   getDoctorTodaySchedule: () => request('/doctor/schedule/today'),
   getDoctorPatients: () => request('/doctor/patients'),
   getDoctorPatientDetail: (patientId) => request(`/doctor/patients/${patientId}`),
@@ -196,6 +207,8 @@ export const api = {
   // Admin
   getAdminStats: () => request('/admin/stats'),
   getAdminUsers: () => request('/admin/users'),
+  getAdminHospitals: () => request('/admin/hospitals'),
+  getAdminDoctors: () => request('/admin/doctors'),
   updateUserStatus: (userId, status) => request(`/admin/users/${userId}/status?status=${status}`, { method: 'PUT' }),
   verifyHospital: (hospitalId, status) => request(`/admin/hospitals/${hospitalId}/verify?status=${status}`, { method: 'PUT' }),
   verifyDoctor: (doctorId, status) => request(`/admin/doctors/${doctorId}/verify?status=${status}`, { method: 'PUT' }),

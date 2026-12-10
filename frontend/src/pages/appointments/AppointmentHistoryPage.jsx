@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { PageHeader, EmptyState, Modal } from '../../components/common/UiPrimitives';
 import {
   Calendar,
@@ -32,8 +33,8 @@ export default function AppointmentHistoryPage() {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState('');
 
-  const fetchAppointments = async () => {
-    setLoading(true);
+  const fetchAppointments = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const data = isDoctor
@@ -43,15 +44,19 @@ export default function AppointmentHistoryPage() {
         : await api.getMyAppointments();
       setAppointments(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError('Unable to load appointment history.');
+      if (!silent) setError('Unable to load appointment history.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, [isDoctor, isHospital]);
 
   useEffect(() => {
-    fetchAppointments();
-  }, [isDoctor, isHospital]);
+    fetchAppointments(false);
+  }, [fetchAppointments]);
+
+  useRealtimeRefresh('APPOINTMENT_UPDATED', () => {
+    fetchAppointments(true);
+  });
 
   const handleConfirmCancel = async () => {
     if (!confirmCancelAppt) return;

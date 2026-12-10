@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { PageSkeleton } from '../../components/common/UiPrimitives';
 import {
   ArrowLeft,
@@ -39,27 +40,34 @@ export default function HospitalDetailsPage() {
   const [reviewSuccess, setReviewSuccess] = useState(false);
   const [reviewError, setReviewError] = useState('');
 
-  useEffect(() => {
-    async function loadHospitalData() {
-      setLoading(true);
-      setError(null);
-      try {
-        const [hospData, docData, revData] = await Promise.all([
-          api.getHospital(id),
-          api.searchDoctors('', '', id).catch(() => []),
-          api.getHospitalReviews(id).catch(() => [])
-        ]);
-        setHospital(hospData);
-        setDoctors(Array.isArray(docData) ? docData : []);
-        setReviews(Array.isArray(revData) ? revData : []);
-      } catch (err) {
-        setError('Failed to load hospital details. ' + (err.message || ''));
-      } finally {
-        setLoading(false);
-      }
+  const loadHospitalData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    setError(null);
+    try {
+      const [hospData, docData, revData] = await Promise.all([
+        api.getHospital(id),
+        api.searchDoctors('', '', id).catch(() => []),
+        api.getHospitalReviews(id).catch(() => [])
+      ]);
+      setHospital(hospData);
+      setDoctors(Array.isArray(docData) ? docData : []);
+      setReviews(Array.isArray(revData) ? revData : []);
+    } catch (err) {
+      if (!silent) setError('Failed to load hospital details. ' + (err.message || ''));
+    } finally {
+      if (!silent) setLoading(false);
     }
-    loadHospitalData();
   }, [id]);
+
+  useEffect(() => {
+    loadHospitalData(false);
+  }, [loadHospitalData]);
+
+  useRealtimeRefresh('BED_UPDATED', (evt) => {
+    if (!evt?.hospitalId || String(evt.hospitalId) === String(id)) {
+      loadHospitalData(true);
+    }
+  });
 
   const handleReviewSubmit = async (e) => {
     e.preventDefault();
@@ -120,7 +128,7 @@ export default function HospitalDetailsPage() {
       <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: '1.5rem' }}>
         {hospital.imageUrl && (
           <div style={{ height: '220px', position: 'relative', overflow: 'hidden' }}>
-            <img src={hospital.imageUrl} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img src={hospital.imageUrl} alt={name} onError={(e) => { e.currentTarget.style.display = 'none'; }} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(23,32,51,0.1) 0%, rgba(23,32,51,0.72) 100%)' }} />
           </div>
         )}
@@ -326,7 +334,7 @@ export default function HospitalDetailsPage() {
                       flexShrink: 0
                     }}>
                       {doc.imageUrl ? (
-                        <img src={doc.imageUrl} alt={doc.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <img src={doc.imageUrl} alt={doc.fullName} onError={(e) => { e.currentTarget.style.display = 'none'; }} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       ) : (
                         <Stethoscope size={22} />
                       )}

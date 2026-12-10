@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Bell, Check, Inbox } from 'lucide-react';
 import { api } from '../../services/api';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { useNavigate } from 'react-router-dom';
 
 export default function NotificationBell() {
@@ -10,24 +11,36 @@ export default function NotificationBell() {
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
 
-  const loadNotifications = async () => {
+  const loadNotifications = useCallback(async () => {
     try {
       const [count, list] = await Promise.all([
         api.getUnreadCount().catch(() => 0),
         api.getNotifications().catch(() => [])
       ]);
       setUnreadCount(typeof count === 'number' ? count : 0);
-      setNotifications(Array.isArray(list) ? list.slice(0, 5) : []);
+      const unique = [];
+      const seenIds = new Set();
+      if (Array.isArray(list)) {
+        for (const item of list) {
+          if (item?.id != null && !seenIds.has(item.id)) {
+            seenIds.add(item.id);
+            unique.push(item);
+          }
+        }
+      }
+      setNotifications(unique.slice(0, 5));
     } catch (e) {
       console.warn('Failed to load notifications', e);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadNotifications();
-    const interval = setInterval(loadNotifications, 30000);
+    const interval = setInterval(loadNotifications, 60000);
     return () => clearInterval(interval);
-  }, []);
+  }, [loadNotifications]);
+
+  useRealtimeRefresh(['NOTIFICATION_CREATED', 'APPOINTMENT_UPDATED', 'TOURISM_UPDATED', 'VERIFICATION_UPDATED'], loadNotifications);
 
   useEffect(() => {
     function handleClickOutside(event) {

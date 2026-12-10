@@ -2,7 +2,9 @@ package com.healthsphere.backend.repository;
 
 import com.healthsphere.backend.entity.DoctorProfileEntity;
 import com.healthsphere.backend.entity.UserEntity;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -12,10 +14,14 @@ import java.util.Optional;
 
 @Repository
 public interface DoctorProfileRepository extends JpaRepository<DoctorProfileEntity, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM DoctorProfileEntity d WHERE d.id = :id")
+    Optional<DoctorProfileEntity> findByIdForUpdate(@Param("id") Long id);
     Optional<DoctorProfileEntity> findByUser(UserEntity user);
     Optional<DoctorProfileEntity> findByUserId(Long userId);
     Optional<DoctorProfileEntity> findByUserUid(String uid);
     List<DoctorProfileEntity> findByHospitalId(Long hospitalId);
+    boolean existsByRegistrationNumber(String registrationNumber);
 
     @Query("SELECT d FROM DoctorProfileEntity d WHERE " +
            "(:query IS NULL OR LOWER(d.firstName) LIKE LOWER(CONCAT('%', :query, '%')) OR " +

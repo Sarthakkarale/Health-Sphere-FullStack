@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import {
   PageHeader,
   StatCard,
@@ -22,19 +23,25 @@ export default function HospitalDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const res = await api.getHospitalDashboard();
-        setData(res);
-      } catch (err) {
-        setError(err.message || 'Failed to load hospital dashboard');
-      } finally {
-        setLoading(false);
-      }
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const res = await api.getHospitalDashboard();
+      setData(res);
+    } catch (err) {
+      if (!silent) setError(err.message || 'Failed to load hospital dashboard');
+    } finally {
+      if (!silent) setLoading(false);
     }
-    loadData();
   }, []);
+
+  useEffect(() => {
+    loadData(false);
+  }, [loadData]);
+
+  useRealtimeRefresh(['BED_UPDATED', 'APPOINTMENT_UPDATED', 'TOURISM_UPDATED'], () => {
+    loadData(true);
+  });
 
   if (loading) {
     return <PageSkeleton cards={4} blocks={2} />;
@@ -44,13 +51,13 @@ export default function HospitalDashboard() {
   const availableBeds = data?.availableBeds || 0;
   const occupiedBeds = data?.occupiedBeds || 0;
   const beds = data?.beds || [];
+  const appointments = data?.recentAppointments || [];
+  const departments = data?.departments || [];
   const maintenanceBeds = beds.filter(b => b.status === 'MAINTENANCE').length;
   const reservedBeds = beds.filter(b => b.status === 'RESERVED').length;
   const emergencyReadyDepts = departments.filter(d => d.is24x7).length;
   const icuAvailableBeds = beds.filter(b => b.status === 'AVAILABLE' && (b.bedType || '').toUpperCase().includes('ICU')).length;
   const occupancyRate = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
-  const appointments = data?.recentAppointments || [];
-  const departments = data?.departments || [];
   const totalDoctorsInDepts = departments.reduce((sum, d) => sum + (Number(d.totalDoctors) || 0), 0);
 
   const bedSegments = [

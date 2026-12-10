@@ -6,6 +6,7 @@ import com.healthsphere.backend.dto.hospital.BedUpdateRequest;
 import com.healthsphere.backend.entity.*;
 import com.healthsphere.backend.exception.BadRequestException;
 import com.healthsphere.backend.exception.ResourceNotFoundException;
+import com.healthsphere.backend.realtime.RealtimeEventPublisher;
 import com.healthsphere.backend.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,18 +24,21 @@ public class BedService {
     private final HospitalWardRepository hospitalWardRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final UserRepository userRepository;
+    private final RealtimeEventPublisher realtimeEventPublisher;
 
     public BedService(
             HospitalBedRepository hospitalBedRepository,
             HospitalProfileRepository hospitalProfileRepository,
             HospitalWardRepository hospitalWardRepository,
             PatientProfileRepository patientProfileRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            RealtimeEventPublisher realtimeEventPublisher) {
         this.hospitalBedRepository = hospitalBedRepository;
         this.hospitalProfileRepository = hospitalProfileRepository;
         this.hospitalWardRepository = hospitalWardRepository;
         this.patientProfileRepository = patientProfileRepository;
         this.userRepository = userRepository;
+        this.realtimeEventPublisher = realtimeEventPublisher;
     }
 
     public List<BedDto> getBedsForHospital(Long hospitalId) {
@@ -100,6 +104,7 @@ public class BedService {
         hospitalBedRepository.save(bed);
 
         syncHospitalBedAggregates(hosp);
+        realtimeEventPublisher.publishBedUpdate(hosp, bed.getId(), bed.getStatus(), userEmail);
         return mapToDto(bed);
     }
 
@@ -129,6 +134,7 @@ public class BedService {
 
         hospitalBedRepository.save(bed);
         syncHospitalBedAggregates(hosp);
+        realtimeEventPublisher.publishBedUpdate(hosp, bed.getId(), bed.getStatus(), userEmail);
 
         return mapToDto(bed);
     }

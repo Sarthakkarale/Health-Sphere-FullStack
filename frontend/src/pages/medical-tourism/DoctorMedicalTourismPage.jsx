@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../../services/api';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { PageHeader, StatCard, EmptyState, Modal, PageSkeleton } from '../../components/common/UiPrimitives';
 import {
   getTourismStatusBadge,
@@ -55,6 +56,19 @@ export default function DoctorMedicalTourismPage() {
   useEffect(() => {
     loadRequests();
   }, []);
+
+  const refreshLive = useCallback(async () => {
+    try {
+      const list = await api.getDoctorTourism().catch(() => null);
+      if (Array.isArray(list)) setRequests(list);
+      if (selected?.id) {
+        const detail = await api.getTourismRequestDetails(selected.id).catch(() => null);
+        if (detail) setSelected(detail);
+      }
+    } catch {}
+  }, [selected?.id]);
+
+  useRealtimeRefresh('TOURISM_UPDATED', refreshLive);
 
   const openDetails = async (id) => {
     setLoadingDetail(true);

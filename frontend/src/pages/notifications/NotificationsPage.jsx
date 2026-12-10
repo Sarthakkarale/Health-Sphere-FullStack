@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../../services/api';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { PageHeader, EmptyState } from '../../components/common/UiPrimitives';
 import { Bell, CheckCheck, Check, Calendar, ShieldAlert, MessageSquare } from 'lucide-react';
 
@@ -9,22 +10,36 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const fetchNotifications = async () => {
-    setLoading(true);
+  const fetchNotifications = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const data = await api.getNotifications();
-      setNotifications(Array.isArray(data) ? data : []);
+      const unique = [];
+      const seen = new Set();
+      if (Array.isArray(data)) {
+        for (const item of data) {
+          if (item?.id != null && !seen.has(item.id)) {
+            seen.add(item.id);
+            unique.push(item);
+          }
+        }
+      }
+      setNotifications(unique);
     } catch (err) {
-      setError('Failed to fetch notifications.');
+      if (!silent) setError('Failed to fetch notifications.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchNotifications();
-  }, []);
+    fetchNotifications(false);
+  }, [fetchNotifications]);
+
+  useRealtimeRefresh(['NOTIFICATION_CREATED', 'APPOINTMENT_UPDATED', 'TOURISM_UPDATED'], () => {
+    fetchNotifications(true);
+  });
 
   const handleMarkAsRead = async (id) => {
     try {

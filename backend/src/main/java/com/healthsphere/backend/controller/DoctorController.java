@@ -87,6 +87,19 @@ public class DoctorController {
         return ResponseEntity.ok(ApiResponse.ok("Appointment status updated", updated));
     }
 
+    @PutMapping("/appointments/{id}/reschedule")
+    public ResponseEntity<ApiResponse<AppointmentDto>> rescheduleAppointment(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestBody Map<String, String> body) {
+        String dateStr = body != null ? body.get("appointmentDate") : null;
+        String timeStr = body != null ? body.get("appointmentTime") : null;
+        java.time.LocalDate newDate = (dateStr != null && !dateStr.isBlank()) ? java.time.LocalDate.parse(dateStr.trim()) : null;
+        AppointmentDto updated = appointmentService.rescheduleAppointmentByDoctor(
+                id, userDetails.getUsername(), newDate, timeStr);
+        return ResponseEntity.ok(ApiResponse.ok("Appointment rescheduled successfully", updated));
+    }
+
     @GetMapping("/schedule/today")
     public ResponseEntity<ApiResponse<List<AppointmentDto>>> getTodaySchedule(@AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(ApiResponse.ok(appointmentService.getDoctorTodaySchedule(userDetails.getUsername())));

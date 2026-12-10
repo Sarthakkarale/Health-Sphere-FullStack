@@ -6,6 +6,7 @@ import com.healthsphere.backend.dto.common.ApiResponse;
 import com.healthsphere.backend.service.AppointmentService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +24,7 @@ public class AppointmentController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('PATIENT')")
     public ResponseEntity<ApiResponse<AppointmentDto>> bookAppointment(
             @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody AppointmentRequest request) {
@@ -31,6 +33,7 @@ public class AppointmentController {
     }
 
     @GetMapping("/my")
+    @PreAuthorize("hasRole('PATIENT')")
     public ResponseEntity<ApiResponse<List<AppointmentDto>>> getMyAppointments(@AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(ApiResponse.ok(appointmentService.getPatientAppointments(userDetails.getUsername())));
     }

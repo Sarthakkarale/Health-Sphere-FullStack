@@ -1,5 +1,6 @@
 package com.healthsphere.backend.security;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -49,9 +50,23 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"success\":false,\"message\":\"Authentication required or token expired.\"}");
+                })
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"success\":false,\"message\":\"Access denied: insufficient permissions.\"}");
+                })
+            )
             .authorizeHttpRequests(auth -> auth
-                // Public authentication and metadata endpoints
-                .requestMatchers("/api/auth/**").permitAll()
+                // Public authentication endpoints only (/api/auth/me requires JWT)
+                .requestMatchers("/api/auth/login", "/api/auth/register").permitAll()
+                // WebSocket handshake endpoint (JWT is authenticated on STOMP CONNECT in WebSocketAuthChannelInterceptor)
+                .requestMatchers("/ws", "/ws/**").permitAll()
                 .requestMatchers("/api/public/hospitals/compare").hasRole("PATIENT")
                 .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers("/api/ai/**").permitAll()

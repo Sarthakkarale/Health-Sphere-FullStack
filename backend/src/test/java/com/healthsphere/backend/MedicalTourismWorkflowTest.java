@@ -333,9 +333,9 @@ public class MedicalTourismWorkflowTest {
     void scenarios16And17_compareHospitalsRestrictedToPatientOnly() throws Exception {
         String url = "/api/public/hospitals/compare?ids=" + hosp1.getId() + "," + hosp2.getId();
 
-        // 16. Doctor and Hospital (and unauthenticated) cannot access Compare Hospitals
+        // 16. Unauthenticated receives 401; Doctor and Hospital receive 403 Forbidden
         mockMvc.perform(get(url))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
         mockMvc.perform(get(url)
                         .header("Authorization", "Bearer " + doctor1Token))

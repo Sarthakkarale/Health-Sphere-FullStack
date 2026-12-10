@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { PageHeader, EmptyState, Modal } from '../../components/common/UiPrimitives';
 import {
   getTourismStatusBadge,
@@ -94,6 +95,22 @@ export default function PatientMedicalTourismPage() {
   useEffect(() => {
     loadData();
   }, [user]);
+
+  const refreshLive = useCallback(async () => {
+    if (!user) return;
+    try {
+      const reqData = await api.getMyTourismRequests().catch(() => null);
+      if (Array.isArray(reqData)) {
+        setMyRequests(reqData);
+      }
+      if (selectedRequest?.id) {
+        const detail = await api.getTourismRequestDetails(selectedRequest.id).catch(() => null);
+        if (detail) setSelectedRequest(detail);
+      }
+    } catch {}
+  }, [user, selectedRequest?.id]);
+
+  useRealtimeRefresh('TOURISM_UPDATED', refreshLive, Boolean(user));
 
   const filteredDoctorsForSelect = recipientMode === 'BOTH' && hospitalId
     ? doctors.filter(d => String(d.hospitalId) === String(hospitalId))

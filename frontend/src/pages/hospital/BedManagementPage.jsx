@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { PageHeader, EmptyState, Modal } from '../../components/common/UiPrimitives';
 import { Bed, RefreshCw, Search, Plus } from 'lucide-react';
 
@@ -29,9 +30,9 @@ export default function BedManagementPage() {
     if (q !== null) setSearchTerm(q);
   }, [searchParams]);
 
-  const loadBeds = async () => {
+  const loadBeds = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [res, wardRes] = await Promise.all([
         api.getHospitalBeds(),
         api.getHospitalWards().catch(() => [])
@@ -43,15 +44,19 @@ export default function BedManagementPage() {
         setNewBed(prev => ({ ...prev, wardId: String(wList[0].id) }));
       }
     } catch (err) {
-      setError(err.message || 'Failed to load beds');
+      if (!silent) setError(err.message || 'Failed to load beds');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadBeds();
-  }, []);
+    loadBeds(false);
+  }, [loadBeds]);
+
+  useRealtimeRefresh('BED_UPDATED', () => {
+    loadBeds(true);
+  });
 
   const handleStatusChange = async (bedId, newStatus) => {
     setUpdatingId(bedId);

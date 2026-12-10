@@ -6,6 +6,7 @@ import com.healthsphere.backend.entity.*;
 import com.healthsphere.backend.exception.BadRequestException;
 import com.healthsphere.backend.exception.ConflictException;
 import com.healthsphere.backend.exception.ResourceNotFoundException;
+import com.healthsphere.backend.realtime.RealtimeEventPublisher;
 import com.healthsphere.backend.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,7 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -27,6 +32,7 @@ public class AppointmentService {
     private final PaymentRepository paymentRepository;
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final RealtimeEventPublisher realtimeEventPublisher;
 
     public AppointmentService(
             AppointmentRepository appointmentRepository,
@@ -35,7 +41,8 @@ public class AppointmentService {
             HospitalProfileRepository hospitalProfileRepository,
             PaymentRepository paymentRepository,
             NotificationRepository notificationRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            RealtimeEventPublisher realtimeEventPublisher) {
         this.appointmentRepository = appointmentRepository;
         this.patientProfileRepository = patientProfileRepository;
         this.doctorProfileRepository = doctorProfileRepository;
@@ -43,6 +50,7 @@ public class AppointmentService {
         this.paymentRepository = paymentRepository;
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
+        this.realtimeEventPublisher = realtimeEventPublisher;
     }
 
     @Transactional
@@ -53,8 +61,11 @@ public class AppointmentService {
         PatientProfileEntity patient = patientProfileRepository.findByUser(user)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient profile not found for user: " + userEmail));
 
-        if (request.getAppointmentDate().isBefore(LocalDate.now())) {
+        if (request.getAppointmentDate() == null || request.getAppointmentDate().isBefore(LocalDate.now())) {
             throw new BadRequestException("Appointment date cannot be in the past.");
+        }
+        if (request.getAppointmentTime() == null || request.getAppointmentTime().isBlank()) {
+            throw new BadRequestException("Appointment time slot is required.");
         }
 
         DoctorProfileEntity doctor = null;
@@ -62,7 +73,7 @@ public class AppointmentService {
         BigDecimal fee = BigDecimal.valueOf(500.00);
 
         if (request.getDoctorId() != null) {
-            doctor = doctorProfileRepository.findById(request.getDoctorId())
+            doctor = doctorProfileRepository.findByIdForUpdate(request.getDoctorId())
                     .orElseThrow(() -> new ResourceNotFoundException("Doctor not found with ID: " + request.getDoctorId()));
             hospital = doctor.getHospital();
             fee = doctor.getConsultationFee() != null ? doctor.getConsultationFee() : fee;
@@ -134,25 +145,23 @@ public class AppointmentService {
         payment.setTransactionReference("TXN-HS-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         paymentRepository.save(payment);
 
-        // Create Notifications
-        NotificationEntity patNotif = new NotificationEntity();
-        patNotif.setUser(user);
-        patNotif.setTitle("Appointment Confirmed");
-        patNotif.setDescription("Your appointment on " + appt.getAppointmentDate() + " at " +
-                appt.getAppointmentTime() + " has been successfully booked.");
-        patNotif.setType("APPOINTMENT");
-        notificationRepository.save(patNotif);
+        // Create Notifications & publish after-commit real-time events
+        saveAndPublishNotification(user, "Appointment Confirmed",
+                "Your appointment on " + appt.getAppointmentDate() + " at " +
+                        appt.getAppointmentTime() + " has been successfully booked.");
 
         if (doctor != null && doctor.getUser() != null) {
-            NotificationEntity docNotif = new NotificationEntity();
-            docNotif.setUser(doctor.getUser());
-            docNotif.setTitle("New Consultation Booked");
-            docNotif.setDescription("Patient " + patient.getFirstName() + " " + patient.getLastName() +
-                    " booked an appointment for " + appt.getAppointmentDate() + " at " + appt.getAppointmentTime() + ".");
-            docNotif.setType("APPOINTMENT");
-            notificationRepository.save(docNotif);
+            saveAndPublishNotification(doctor.getUser(), "New Consultation Booked",
+                    "Patient " + patient.getFirstName() + " " + patient.getLastName() +
+                            " booked an appointment for " + appt.getAppointmentDate() + " at " + appt.getAppointmentTime() + ".");
+        }
+        if (hospital != null && hospital.getUser() != null) {
+            saveAndPublishNotification(hospital.getUser(), "New Hospital Appointment Scheduled",
+                    "Patient " + patient.getFirstName() + " " + patient.getLastName() +
+                            " booked a consultation on " + appt.getAppointmentDate() + " at " + appt.getAppointmentTime() + ".");
         }
 
+        publishAppointmentRealtime(appt, "BOOKED");
         return mapToDto(appt);
     }
 
@@ -215,6 +224,9 @@ public class AppointmentService {
                 patientProfileRepository.save(pat);
             }
             appointmentRepository.save(appt);
+            notifyAppointmentParticipants(appt, "Appointment Cancelled",
+                    "Appointment #" + appt.getId() + " for " + appt.getAppointmentDate() + " at " + appt.getAppointmentTime() + " was cancelled.");
+            publishAppointmentRealtime(appt, "CANCELLED");
         }
 
         return mapToDto(appt);
@@ -242,10 +254,56 @@ public class AppointmentService {
         return applyStatusTransition(appt, rawStatus);
     }
 
+    @Transactional
+    public AppointmentDto rescheduleAppointmentByDoctor(Long appointmentId, String doctorEmail, LocalDate newDate, String newTime) {
+        AppointmentEntity appt = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found with ID: " + appointmentId));
+        if (appt.getDoctor() == null || appt.getDoctor().getUser() == null
+                || !appt.getDoctor().getUser().getEmail().equalsIgnoreCase(doctorEmail)) {
+            throw new BadRequestException("You are not authorized to reschedule this appointment.");
+        }
+        if ("CANCELLED".equalsIgnoreCase(appt.getStatus()) || "COMPLETED".equalsIgnoreCase(appt.getStatus())) {
+            throw new BadRequestException("Cannot reschedule a closed or cancelled appointment.");
+        }
+        if (newDate == null || newDate.isBefore(LocalDate.now())) {
+            throw new BadRequestException("Rescheduled appointment date cannot be in the past.");
+        }
+        if (newTime == null || newTime.isBlank()) {
+            throw new BadRequestException("Rescheduled appointment time is required.");
+        }
+
+        String trimmedTime = newTime.trim();
+        doctorProfileRepository.findByIdForUpdate(appt.getDoctor().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found"));
+        boolean sameSlot = newDate.equals(appt.getAppointmentDate()) && trimmedTime.equals(appt.getAppointmentTime());
+        if (!sameSlot && appointmentRepository.isSlotBooked(appt.getDoctor().getId(), newDate, trimmedTime)) {
+            throw new ConflictException("The selected slot (" + trimmedTime + " on " + newDate + ") is already booked.");
+        }
+
+        appt.setAppointmentDate(newDate);
+        appt.setAppointmentTime(trimmedTime);
+        if ("PENDING".equalsIgnoreCase(appt.getStatus())) {
+            appt.setStatus("CONFIRMED");
+        }
+        appointmentRepository.save(appt);
+
+        String docName = "Dr. " + appt.getDoctor().getFirstName() + " " + appt.getDoctor().getLastName();
+        notifyAppointmentParticipants(appt, "Appointment Rescheduled",
+                docName + " rescheduled appointment #" + appt.getId() + " to " + newDate + " at " + trimmedTime + ".");
+        publishAppointmentRealtime(appt, "RESCHEDULED");
+        return mapToDto(appt);
+    }
+
     private AppointmentDto applyStatusTransition(AppointmentEntity appt, String rawStatus) {
         String normalized = rawStatus == null ? "" : rawStatus.trim().toUpperCase();
         if (!List.of("PENDING", "CONFIRMED", "COMPLETED", "CANCELLED").contains(normalized)) {
             throw new BadRequestException("Invalid appointment status: " + rawStatus);
+        }
+        if ("CANCELLED".equalsIgnoreCase(appt.getStatus()) && !"CANCELLED".equals(normalized)) {
+            throw new BadRequestException("Cannot reactivate a cancelled appointment.");
+        }
+        if ("COMPLETED".equalsIgnoreCase(appt.getStatus()) && !"COMPLETED".equals(normalized)) {
+            throw new BadRequestException("Cannot revert a completed appointment.");
         }
         if ("CANCELLED".equals(normalized) && !"CANCELLED".equalsIgnoreCase(appt.getStatus())) {
             PatientProfileEntity pat = appt.getPatient();
@@ -257,7 +315,53 @@ public class AppointmentService {
         }
         appt.setStatus(normalized);
         appointmentRepository.save(appt);
+        notifyAppointmentParticipants(appt, "Appointment Status Updated",
+                "Appointment #" + appt.getId() + " (" + appt.getAppointmentDate() + " at " + appt.getAppointmentTime() + ") is now " + normalized + ".");
+        publishAppointmentRealtime(appt, "STATUS_" + normalized);
         return mapToDto(appt);
+    }
+
+    private void notifyAppointmentParticipants(AppointmentEntity appt, String title, String description) {
+        if (appt.getPatient() != null && appt.getPatient().getUser() != null) {
+            saveAndPublishNotification(appt.getPatient().getUser(), title, description);
+        }
+        if (appt.getDoctor() != null && appt.getDoctor().getUser() != null) {
+            saveAndPublishNotification(appt.getDoctor().getUser(), title, description);
+        }
+        if (appt.getHospital() != null && appt.getHospital().getUser() != null) {
+            saveAndPublishNotification(appt.getHospital().getUser(), title, description);
+        }
+    }
+
+    private void saveAndPublishNotification(UserEntity targetUser, String title, String description) {
+        if (targetUser == null) return;
+        NotificationEntity notif = new NotificationEntity();
+        notif.setUser(targetUser);
+        notif.setTitle(title);
+        notif.setDescription(description);
+        notif.setType("APPOINTMENT");
+        NotificationEntity saved = notificationRepository.save(notif);
+        realtimeEventPublisher.publishNotification(targetUser.getEmail(), saved);
+    }
+
+    private void publishAppointmentRealtime(AppointmentEntity appt, String action) {
+        Set<String> targets = new LinkedHashSet<>();
+        if (appt.getPatient() != null && appt.getPatient().getUser() != null) {
+            targets.add(appt.getPatient().getUser().getEmail());
+        }
+        if (appt.getDoctor() != null && appt.getDoctor().getUser() != null) {
+            targets.add(appt.getDoctor().getUser().getEmail());
+        }
+        if (appt.getHospital() != null && appt.getHospital().getUser() != null) {
+            targets.add(appt.getHospital().getUser().getEmail());
+        }
+        Map<String, Object> extra = new LinkedHashMap<>();
+        extra.put("appointmentId", appt.getId());
+        extra.put("appointmentDate", appt.getAppointmentDate() != null ? appt.getAppointmentDate().toString() : null);
+        extra.put("appointmentTime", appt.getAppointmentTime());
+        if (appt.getDoctor() != null) extra.put("doctorId", appt.getDoctor().getId());
+        if (appt.getHospital() != null) extra.put("hospitalId", appt.getHospital().getId());
+        realtimeEventPublisher.publishUserEvent(targets, "APPOINTMENT_UPDATED", action, appt.getId(), appt.getStatus(), extra);
     }
 
     public List<String> getAvailableSlots(Long doctorId, LocalDate date) {

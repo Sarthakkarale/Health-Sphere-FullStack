@@ -24,6 +24,7 @@ test('Frontend API client structure and endpoints validation', async (t) => {
     assert.strictEqual(typeof api.getDoctorDashboard, 'function');
     assert.strictEqual(typeof api.getDoctorAppointments, 'function');
     assert.strictEqual(typeof api.updateDoctorAppointmentStatus, 'function');
+    assert.strictEqual(typeof api.rescheduleDoctorAppointment, 'function');
     assert.strictEqual(typeof api.getDoctorTodaySchedule, 'function');
     assert.strictEqual(typeof api.getDoctorPatients, 'function');
     assert.strictEqual(typeof api.getDoctorPatientDetail, 'function');

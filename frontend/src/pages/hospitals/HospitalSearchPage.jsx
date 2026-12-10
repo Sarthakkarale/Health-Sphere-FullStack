@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { PageHeader, EmptyState } from '../../components/common/UiPrimitives';
 import {
   Search,
@@ -37,8 +38,8 @@ export default function HospitalSearchPage() {
     setSearchQuery(searchParams.get('query') || '');
   }, [searchParams]);
 
-  const fetchHospitals = async (q = searchQuery, city = selectedCity, type = selectedType) => {
-    setLoading(true);
+  const fetchHospitals = useCallback(async (q = searchQuery, city = selectedCity, type = selectedType, silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const data = await api.searchHospitals(q, city, type);
@@ -48,15 +49,19 @@ export default function HospitalSearchPage() {
         setAllHospitals(list);
       }
     } catch (err) {
-      setError('Unable to load hospitals. Please try again.');
+      if (!silent) setError('Unable to load hospitals. Please try again.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, [searchQuery, selectedCity, selectedType]);
 
   useEffect(() => {
-    fetchHospitals(searchQuery, selectedCity, selectedType);
+    fetchHospitals(searchQuery, selectedCity, selectedType, false);
   }, [selectedCity, selectedType]);
+
+  useRealtimeRefresh(['BED_UPDATED', 'VERIFICATION_UPDATED'], () => {
+    fetchHospitals(searchQuery, selectedCity, selectedType, true);
+  });
 
   const cities = useMemo(() => {
     const source = allHospitals.length > 0 ? allHospitals : hospitals;
@@ -289,6 +294,7 @@ export default function HospitalSearchPage() {
                     <img
                       src={hosp.imageUrl}
                       alt={name}
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   ) : (

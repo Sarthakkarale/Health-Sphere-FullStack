@@ -5,6 +5,7 @@ import com.healthsphere.backend.dto.tourism.*;
 import com.healthsphere.backend.entity.*;
 import com.healthsphere.backend.exception.BadRequestException;
 import com.healthsphere.backend.exception.ResourceNotFoundException;
+import com.healthsphere.backend.realtime.RealtimeEventPublisher;
 import com.healthsphere.backend.repository.*;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -12,7 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -45,6 +49,7 @@ public class MedicalTourismService {
     private final DoctorProfileRepository doctorProfileRepository;
     private final UserRepository userRepository;
     private final NotificationRepository notificationRepository;
+    private final RealtimeEventPublisher realtimeEventPublisher;
 
     public MedicalTourismService(
             MedicalTourismRequestRepository requestRepository,
@@ -55,7 +60,8 @@ public class MedicalTourismService {
             HospitalProfileRepository hospitalProfileRepository,
             DoctorProfileRepository doctorProfileRepository,
             UserRepository userRepository,
-            NotificationRepository notificationRepository) {
+            NotificationRepository notificationRepository,
+            RealtimeEventPublisher realtimeEventPublisher) {
         this.requestRepository = requestRepository;
         this.historyRepository = historyRepository;
         this.attachmentRepository = attachmentRepository;
@@ -65,6 +71,7 @@ public class MedicalTourismService {
         this.doctorProfileRepository = doctorProfileRepository;
         this.userRepository = userRepository;
         this.notificationRepository = notificationRepository;
+        this.realtimeEventPublisher = realtimeEventPublisher;
     }
 
     /* =========================================================================
@@ -160,6 +167,7 @@ public class MedicalTourismService {
                     "Patient " + patientFullName + " requested a consultation for " + saved.getTreatmentName() + " (Inquiry #" + saved.getId() + ").");
         }
 
+        publishTourismRealtime(saved, "SUBMITTED");
         return mapToDto(saved, "PATIENT", true);
     }
 
@@ -198,6 +206,7 @@ public class MedicalTourismService {
         notifyEffectiveDoctor(req, "Medical Tourism Inquiry Cancelled",
                 "Patient " + patientName + " cancelled inquiry #" + req.getId() + ".");
 
+        publishTourismRealtime(req, "CANCELLED");
         return mapToDto(req, "PATIENT", true);
     }
 
@@ -257,6 +266,7 @@ public class MedicalTourismService {
         notifyEffectiveDoctor(req, "Patient Submitted Additional Information",
                 "Patient " + patientName + " provided requested clinical details for inquiry #" + req.getId() + ".");
 
+        publishTourismRealtime(req, "INFO_SUBMITTED");
         return mapToDto(req, "PATIENT", true);
     }
 
@@ -271,6 +281,7 @@ public class MedicalTourismService {
         MedicalTourismAttachmentEntity saved = saveAttachmentInternal(req, user, cleanRole(user.getRole()), dto);
         recordHistory(req, user, cleanRole(user.getRole()), resolveActorName(user), "ATTACHMENT_UPLOADED",
                 req.getStatus(), req.getStatus(), "Uploaded document: " + saved.getFileName(), true);
+        publishTourismRealtime(req, "ATTACHMENT_UPLOADED");
         return mapAttachment(saved);
     }
 
@@ -386,6 +397,7 @@ public class MedicalTourismService {
         notifyEffectiveDoctor(req, "Hospital Updated Request #" + req.getId(),
                 hospName + " accepted inquiry #" + req.getId() + " for " + req.getTreatmentName() + ".");
 
+        publishTourismRealtime(req, "HOSPITAL_ACCEPTED");
         return mapToDto(req, "HOSPITAL", true);
     }
 
@@ -422,6 +434,7 @@ public class MedicalTourismService {
         notifyEffectiveDoctor(req, "Hospital Declined Inquiry #" + req.getId(),
                 hospName + " rejected inquiry #" + req.getId() + ".");
 
+        publishTourismRealtime(req, "HOSPITAL_REJECTED");
         return mapToDto(req, "HOSPITAL", true);
     }
 
@@ -457,6 +470,7 @@ public class MedicalTourismService {
                     hospName + " requested more information for inquiry #" + req.getId() + ": " + question);
         }
 
+        publishTourismRealtime(req, "INFO_REQUESTED");
         return mapToDto(req, "HOSPITAL", true);
     }
 
@@ -499,6 +513,7 @@ public class MedicalTourismService {
                     hospName + " assigned " + docFullName + " to review your inquiry #" + req.getId() + ".");
         }
 
+        publishTourismRealtime(req, "DOCTOR_ASSIGNED");
         return mapToDto(req, "HOSPITAL", true);
     }
 
@@ -508,6 +523,9 @@ public class MedicalTourismService {
         MedicalTourismRequestEntity req = findRequestOrThrow(requestId);
         verifyHospitalAccess(req, user);
 
+        if (TERMINAL_STATUSES.contains(req.getStatus())) {
+            throw new BadRequestException("Cannot change status of a closed or cancelled request.");
+        }
         String normalized = normalizeStatus(rawStatus);
         if (!PERMITTED_STATUSES.contains(normalized)) {
             throw new BadRequestException("Unsupported status: " + rawStatus);
@@ -548,6 +566,7 @@ public class MedicalTourismService {
         notifyEffectiveDoctor(req, "Hospital Updated Inquiry #" + req.getId(),
                 hospName + " updated inquiry #" + req.getId() + " status to " + normalized + ".");
 
+        publishTourismRealtime(req, "STATUS_UPDATED");
         return mapToDto(req, "HOSPITAL", true);
     }
 
@@ -632,6 +651,7 @@ public class MedicalTourismService {
                     docName + " accepted consultation for medical tourism inquiry #" + req.getId() + ".");
         }
 
+        publishTourismRealtime(req, "DOCTOR_ACCEPTED");
         return mapToDto(req, "DOCTOR", true);
     }
 
@@ -670,6 +690,7 @@ public class MedicalTourismService {
                     docName + " declined medical tourism inquiry #" + req.getId() + ". Reason: " + reason);
         }
 
+        publishTourismRealtime(req, "DOCTOR_DECLINED");
         return mapToDto(req, "DOCTOR", true);
     }
 
@@ -709,6 +730,7 @@ public class MedicalTourismService {
                     docName + " requested additional information for inquiry #" + req.getId() + ".");
         }
 
+        publishTourismRealtime(req, "INFO_REQUESTED");
         return mapToDto(req, "DOCTOR", true);
     }
 
@@ -758,6 +780,7 @@ public class MedicalTourismService {
                     docName + " updated consultation availability on inquiry #" + req.getId() + ".");
         }
 
+        publishTourismRealtime(req, "AVAILABILITY_PROPOSED");
         return mapToDto(req, "DOCTOR", true);
     }
 
@@ -778,6 +801,7 @@ public class MedicalTourismService {
         recordMessage(req, user, "DOCTOR", docName, "CLINICAL_NOTE", note, true);
         recordHistory(req, user, "DOCTOR", docName, "CLINICAL_NOTE", req.getStatus(), req.getStatus(), note, true);
 
+        publishTourismRealtime(req, "CLINICAL_NOTE");
         return mapToDto(req, "DOCTOR", true);
     }
 
@@ -925,7 +949,32 @@ public class MedicalTourismService {
         notif.setTitle(title);
         notif.setDescription(description);
         notif.setType("MEDICAL_TOURISM");
-        notificationRepository.save(notif);
+        NotificationEntity saved = notificationRepository.save(notif);
+        realtimeEventPublisher.publishNotification(targetUser.getEmail(), saved);
+    }
+
+    private void publishTourismRealtime(MedicalTourismRequestEntity req, String action) {
+        Set<String> targets = new LinkedHashSet<>();
+        if (req.getPatient() != null && req.getPatient().getUser() != null) {
+            targets.add(req.getPatient().getUser().getEmail());
+        }
+        if (req.getHospital() != null && req.getHospital().getUser() != null) {
+            targets.add(req.getHospital().getUser().getEmail());
+        }
+        if (req.getDoctor() != null && req.getDoctor().getUser() != null) {
+            targets.add(req.getDoctor().getUser().getEmail());
+        }
+        if (req.getAssignedDoctor() != null && req.getAssignedDoctor().getUser() != null) {
+            targets.add(req.getAssignedDoctor().getUser().getEmail());
+        }
+        Map<String, Object> extra = new LinkedHashMap<>();
+        extra.put("requestId", req.getId());
+        extra.put("hospitalDecision", req.getHospitalDecision());
+        extra.put("doctorDecision", req.getDoctorDecision());
+        if (req.getHospital() != null) extra.put("hospitalId", req.getHospital().getId());
+        if (req.getDoctor() != null) extra.put("doctorId", req.getDoctor().getId());
+        if (req.getAssignedDoctor() != null) extra.put("assignedDoctorId", req.getAssignedDoctor().getId());
+        realtimeEventPublisher.publishUserEvent(targets, "TOURISM_UPDATED", action, req.getId(), req.getStatus(), extra);
     }
 
     private void recordHistory(MedicalTourismRequestEntity req, UserEntity actor, String role, String actorName,

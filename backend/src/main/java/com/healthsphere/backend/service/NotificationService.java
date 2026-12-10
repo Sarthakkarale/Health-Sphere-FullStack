@@ -2,6 +2,7 @@ package com.healthsphere.backend.service;
 
 import com.healthsphere.backend.entity.NotificationEntity;
 import com.healthsphere.backend.entity.UserEntity;
+import com.healthsphere.backend.exception.BadRequestException;
 import com.healthsphere.backend.exception.ResourceNotFoundException;
 import com.healthsphere.backend.repository.NotificationRepository;
 import com.healthsphere.backend.repository.UserRepository;
@@ -34,11 +35,18 @@ public class NotificationService {
     }
 
     @Transactional
-    public void markAsRead(Long notificationId) {
-        notificationRepository.findById(notificationId).ifPresent(n -> {
-            n.setIsRead(true);
-            notificationRepository.save(n);
-        });
+    public void markAsRead(Long notificationId, String userEmail) {
+        UserEntity user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        NotificationEntity notif = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Notification not found"));
+
+        if (notif.getUser() == null || !notif.getUser().getId().equals(user.getId())) {
+            throw new BadRequestException("You are not authorized to modify this notification.");
+        }
+
+        notif.setIsRead(true);
+        notificationRepository.save(notif);
     }
 
     @Transactional

@@ -6,6 +6,7 @@ import com.healthsphere.backend.dto.review.ReviewRequest;
 import com.healthsphere.backend.service.ReviewService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +24,7 @@ public class ReviewController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('PATIENT')")
     public ResponseEntity<ApiResponse<ReviewDto>> submitReview(
             @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody ReviewRequest request) {

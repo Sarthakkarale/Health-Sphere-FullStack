@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useRealtimeRefresh } from '../../context/RealtimeContext';
 import { api } from '../../services/api';
 import {
   PageHeader,
@@ -38,25 +39,31 @@ export default function DoctorDashboard() {
   const [rxForm, setRxForm] = useState({ medication: '', strength: '', dosage: '', frequency: '', duration: '', timing: 'After Meals', notes: '' });
   const [noteSuccess, setNoteSuccess] = useState('');
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const [res, avail, tourism] = await Promise.all([
-          api.getDoctorDashboard(),
-          api.getDoctorAvailability().catch(() => null),
-          api.getDoctorTourism().catch(() => [])
-        ]);
-        setData(res);
-        setAvailability(avail);
-        setTourismRequests(Array.isArray(tourism) ? tourism : []);
-      } catch (err) {
-        setError(err.message || 'Failed to load doctor dashboard');
-      } finally {
-        setLoading(false);
-      }
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [res, avail, tourism] = await Promise.all([
+        api.getDoctorDashboard(),
+        api.getDoctorAvailability().catch(() => null),
+        api.getDoctorTourism().catch(() => [])
+      ]);
+      setData(res);
+      setAvailability(avail);
+      setTourismRequests(Array.isArray(tourism) ? tourism : []);
+    } catch (err) {
+      if (!silent) setError(err.message || 'Failed to load doctor dashboard');
+    } finally {
+      if (!silent) setLoading(false);
     }
-    loadData();
   }, []);
+
+  useEffect(() => {
+    loadData(false);
+  }, [loadData]);
+
+  useRealtimeRefresh(['APPOINTMENT_UPDATED', 'TOURISM_UPDATED', 'VERIFICATION_UPDATED'], () => {
+    loadData(true);
+  });
 
   const handleSaveNotes = async (e) => {
     e.preventDefault();

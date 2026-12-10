@@ -52,7 +52,6 @@ export const SIDEBAR_CONFIG = {
       heading: 'Account',
       items: [
         { label: 'Notifications', to: '/notifications', icon: 'Bell', title: 'Notifications' },
-        { label: 'Profile & Settings', to: '/profile', icon: 'Settings', title: 'Profile & Settings' },
       ],
     },
   ],
@@ -146,7 +145,6 @@ export const SIDEBAR_CONFIG = {
       heading: 'Account',
       items: [
         { label: 'Notifications', to: '/notifications', icon: 'Bell', title: 'Notifications' },
-        { label: 'Platform Settings', to: '/profile', icon: 'Settings', title: 'Platform Settings' },
       ],
     },
   ],

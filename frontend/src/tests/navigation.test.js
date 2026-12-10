@@ -34,7 +34,6 @@ test('Original HealthSphere role-specific sidebar structures and RBAC rules', as
         'Medical Tourism',
         'Compare Hospitals',
         'Notifications',
-        'Profile & Settings',
       ]
     );
     assert.deepEqual(
@@ -50,9 +49,9 @@ test('Original HealthSphere role-specific sidebar structures and RBAC rules', as
         '/medical-tourism',
         '/hospitals/compare',
         '/notifications',
-        '/profile',
       ]
     );
+    assert.ok(!items.some((i) => i.label === 'Profile & Settings'));
   });
 
   await t.test('Doctor sidebar matches Doctor Workspace, Clinical Management, Professional Account, Session', () => {
@@ -121,7 +120,8 @@ test('Original HealthSphere role-specific sidebar structures and RBAC rules', as
       sections.map((s) => s.heading),
       ['Platform Governance', 'Network Directory', 'Account']
     );
-    const paths = flatItems(ROLES.ADMIN).map((i) => i.to);
+    const items = flatItems(ROLES.ADMIN);
+    const paths = items.map((i) => i.to);
     assert.deepEqual(paths, [
       '/admin/dashboard',
       '/admin/users',
@@ -130,8 +130,8 @@ test('Original HealthSphere role-specific sidebar structures and RBAC rules', as
       '/hospitals',
       '/doctors',
       '/notifications',
-      '/profile',
     ]);
+    assert.ok(!items.some((i) => i.label === 'Platform Settings'));
     assert.ok(!paths.includes('/hospitals/compare'));
   });
 

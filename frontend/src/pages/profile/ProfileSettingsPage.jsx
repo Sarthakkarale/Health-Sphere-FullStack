@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 export default function ProfileSettingsPage() {
-  const { user, refreshUser, isPatient, isHospital, isAdmin } = useAuth();
+  const { user, refreshUser, logout, isPatient, isHospital, isAdmin } = useAuth();
 
   const [fullName, setFullName] = useState(user?.name || '');
   const [phoneNumber, setPhoneNumber] = useState(user?.phone || '');

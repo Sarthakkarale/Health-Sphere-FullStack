@@ -3,6 +3,7 @@ package com.healthsphere.backend.service;
 import com.healthsphere.backend.dto.auth.*;
 import com.healthsphere.backend.entity.*;
 import com.healthsphere.backend.exception.BadRequestException;
+import com.healthsphere.backend.exception.ConflictException;
 import com.healthsphere.backend.exception.ResourceNotFoundException;
 import com.healthsphere.backend.repository.*;
 import com.healthsphere.backend.security.JwtTokenProvider;
@@ -99,7 +100,20 @@ public class AuthService {
             throw new BadRequestException("An account with email " + request.getEmail() + " already exists.");
         }
 
-        String role = request.getRole() != null ? request.getRole().toUpperCase() : "PATIENT";
+        String role = request.getRole() != null ? request.getRole().trim().toUpperCase() : "PATIENT";
+        if (!java.util.List.of("PATIENT", "DOCTOR", "HOSPITAL").contains(role)) {
+            throw new BadRequestException("Unsupported registration role. Allowed roles: PATIENT, DOCTOR, HOSPITAL.");
+        }
+
+        if ("DOCTOR".equals(role) && request.getRegistrationNumber() != null
+                && doctorProfileRepository.existsByRegistrationNumber(request.getRegistrationNumber().trim())) {
+            throw new ConflictException("A doctor with registration number " + request.getRegistrationNumber() + " is already registered.");
+        }
+        if ("HOSPITAL".equals(role) && request.getHospitalRegistrationNumber() != null
+                && hospitalProfileRepository.existsByRegistrationNumber(request.getHospitalRegistrationNumber().trim())) {
+            throw new ConflictException("A hospital with registration number " + request.getHospitalRegistrationNumber() + " is already registered.");
+        }
+
         String uid = "usr_" + role.toLowerCase().substring(0, Math.min(4, role.length())) + "_" + UUID.randomUUID().toString().substring(0, 8);
 
         UserEntity user = new UserEntity(
